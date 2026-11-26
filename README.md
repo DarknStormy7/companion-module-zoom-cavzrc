@@ -20,9 +20,10 @@ Bitfocus Companion module for **Custom AV for Zoom Rooms Controller (CAVZRC)**. 
 | [Gallery seats](#gallery-not-joined-seats-cavzrc-71) | Clear `<name> not joined` seats, assign and swap seats (CAVZRC 7.1) | ✅ / ⚠️ |
 | [Meeting ID](#the-meeting-id) | Read from CAVZRC 7.2.5+ automatically, so ghost clearing works for tablet joins | ⚠️ |
 | [HWIO layout](#hwio-layout) | Gallery grid size and tile aspect ratio per output, applied one channel at a time | ✅ |
+| [Automation with triggers](#automation-with-companion-triggers) | Clear "not joined" seats and change the layout by participant count, with no operator | ⚠️ |
 | [Fixes](#fixes) | Room index, room lists, "In meeting" feedback, variables in action fields, connection health | ✅ |
 
-✅ tested on a live CAVZRC 7.1.0 · ⚠️ not tested live yet
+✅ tested on a live CAVZRC 7.1.0 · ⚠️ not tested live yet (CAVZRC 7.2.5 features need a room on 7.2.5)
 
 ### Install this fork in Companion
 
@@ -39,8 +40,8 @@ Upstream never asked CAVZRC for status, so variables stayed empty until a button
 | Query | Default | Note |
 | ----- | ------- | ---- |
 | Meeting status | every 5 s | |
-| Participant count | every 2.5 s | only while the room is in a meeting |
-| Gallery seats and "not joined" count | every 10 s | only while the room is in a meeting |
+| Participant count | every 2.5 s | only while the room is in a meeting; CAVZRC 7.2.5+ also gives `room_N_virtual_participant_count` |
+| Gallery seats and "not joined" count | every 10 s | only while the room is in a meeting; also asks for the meeting ID until it is known (CAVZRC 7.2.5+) |
 | Gallery mode, grid size, exclude options | every 30 s | read-only; set Off if you don't use them |
 | HWIO channel routing | on connect | Off / On connect / Every 60 s; fills the channel number of each screen name |
 | Room lists | on connect | refreshed again when a reply comes from an unknown room |
@@ -94,6 +95,38 @@ The stored ID is cleared when the room goes back to an idle status.
 Tile aspect ratios that fill a 1920x1080 output: 1x1, 2x2, 3x3, 4x4 = 1.778 · 1x2 = 0.889 · 2x1 = 3.556 · 2x3 = 1.185 · 3x4 = 1.333.
 
 To avoid freezing CAVZRC, the grid is changed first, then the module waits (**Wait after the grid change**, default 500 ms) and changes the channels one at a time (**Wait between channels**, default 250 ms). Both are editable.
+
+⚠️ Each grid change makes Zoom Rooms use more memory, until the Zoom Rooms app is restarted. Change the grid only when it is wrong (see the triggers below).
+
+### Automation with Companion triggers
+
+No module setting is needed: build these in Companion under **Triggers**. Variables are shown for room 1 with the connection labelled `cavzrc`.
+
+**Clear "not joined" seats**
+
+- Event: **Time interval**, 30 s (also gives people time to rejoin).
+- Conditions: **In meeting** and **Gallery has "not joined" seats**.
+- Action: **Gallery: Clear all seats of the meeting**, Meeting ID left blank.
+
+Needs `room_1_meeting_id` (read from CAVZRC 7.2.5+, otherwise from **Join meeting** or **Gallery: Set meeting ID**) and the **Gallery seats** and **Participant count** polling on.
+
+**Gallery layout by participant count**
+
+One trigger per layout, each with two events: **On condition becoming true** (reacts at once) and **Time interval** 30 s (fixes a grid changed by hand). Conditions: **In meeting**, the participant count range, and `$(cavzrc:room_1_grid_size)` ≠ the trigger's own grid, so the grid is only sent when it is wrong. Action: **HWIO: Set gallery grid size** with **Also set the matching tile aspect ratio** and the list of gallery channels.
+
+Example for 11 gallery screens and 3 hosts who should not count (room, whiteboard, coordinator):
+
+| Grid | `room_1_participant_count` |
+| ---- | -------------------------- |
+| 1x1 | < 15 |
+| 1x2 | > 15 and < 26 |
+| 2x2 | > 26 and < 48 |
+| 2x3 | > 48 and < 70 |
+| 3x3 | > 70 |
+
+The counts left out (15, 26, 48, 70) are dead zones where nothing changes, so a 4th host or someone leaving and rejoining at a boundary does not flip the layout. Use the participant count rather than `gallery_seats`: seats include "not joined" ghosts.
+
+CAVZRC does not report who is host or co-host, so hosts are left out by shifting the numbers.
 
 ### Fixes
 
