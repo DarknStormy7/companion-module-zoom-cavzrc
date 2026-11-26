@@ -24,12 +24,16 @@ export function GetVariableDefinitions(instance: ZoomRoomsInstance): CompanionVa
 		definitions.push({ variableId: `room_${n}_name`, name: `Room ${n} name` })
 		definitions.push({ variableId: `room_${n}_meeting_status`, name: `Room ${n} meeting status` })
 		definitions.push({ variableId: `room_${n}_participant_count`, name: `Room ${n} participant count` })
+		definitions.push({
+			variableId: `room_${n}_virtual_participant_count`,
+			name: `Room ${n} virtual participant count (CAVZRC 7.2.5+)`,
+		})
 		definitions.push({ variableId: `room_${n}_mute`, name: `Room ${n} mute status` })
 		definitions.push({ variableId: `room_${n}_camera`, name: `Room ${n} camera status` })
 		definitions.push({ variableId: `room_${n}_ndi_count`, name: `Room ${n} NDI channel count` })
 		definitions.push({ variableId: `room_${n}_hwio_count`, name: `Room ${n} HWIO channel count` })
 		definitions.push({ variableId: `room_${n}_dante_count`, name: `Room ${n} Dante channel count` })
-		definitions.push({ variableId: `room_${n}_meeting_id`, name: `Room ${n} meeting ID (from Join or Set meeting ID)` })
+		definitions.push({ variableId: `room_${n}_meeting_id`, name: `Room ${n} meeting ID` })
 		definitions.push({ variableId: `room_${n}_gallery_mode`, name: `Room ${n} gallery distribution mode` })
 		definitions.push({ variableId: `room_${n}_gallery_seats`, name: `Room ${n} gallery named seats` })
 		definitions.push({ variableId: `room_${n}_gallery_ghosts`, name: `Room ${n} gallery "not joined" seats` })

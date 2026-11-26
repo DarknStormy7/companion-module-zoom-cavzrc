@@ -50,7 +50,9 @@ export interface RoomState {
 	ndiChannels?: Record<number, NdiChannelConfig>
 	hwioChannels?: Record<string, HwioChannelConfig>
 	danteChannels?: Record<number, DanteChannelConfig>
-	/** Meeting ID last sent with "Join meeting" or "Gallery: Set meeting ID"; cleared when the meeting ends. */
+	/** Virtual participants (CAVZRC 7.2.5+ second participantCount value). */
+	virtualParticipantCount?: number
+	/** Meeting ID reported by CAVZRC 7.2.5+, or last sent with "Join meeting" / "Gallery: Set meeting ID"; cleared when the meeting ends. */
 	meetingId?: string
 	galleryMode?: string
 	/** Seat names in seat order (seat 1 is usually the room itself), ghosts included. */

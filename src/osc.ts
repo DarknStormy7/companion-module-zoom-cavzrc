@@ -99,7 +99,10 @@ export class OSC {
 
 	public pollGallerySeats(): void {
 		for (const id of this.pairedRoomIDs()) {
-			if (this.mayBeInMeeting(id)) this.roomGet(id, 'getMeetingGalleryOrder')
+			if (!this.mayBeInMeeting(id)) continue
+			this.roomGet(id, 'getMeetingGalleryOrder')
+			// CAVZRC 7.2.5+ reports the meeting ID; older versions ignore this.
+			this.roomGet(id, 'getMeetingId')
 		}
 	}
 
@@ -126,6 +129,7 @@ export class OSC {
 		for (const id of this.pairedRoomIDs()) {
 			this.roomGet(id, 'getParticipantCount')
 			this.roomGet(id, 'getMeetingGalleryOrder')
+			this.roomGet(id, 'getMeetingId')
 		}
 		this.refreshGallerySettings()
 		this.refreshChannelRouting()
@@ -357,8 +361,17 @@ export class OSC {
 				this.instance.checkFeedbacks(FeedbackIdRoomStatus.InMeeting, FeedbackIdGallery.GhostSeats)
 			} else if (path === 'participantCount') {
 				room.participantCount = this.argInt(args, 3)
+				// CAVZRC 7.2.5+ adds the virtual participant count.
+				room.virtualParticipantCount = this.argInt(args, 4)
 				this.instance.updateVariableValues()
 				this.instance.checkFeedbacks(FeedbackIdGallery.GhostSeats)
+			} else if (path === 'meetingId') {
+				// CAVZRC 7.2.5+. Blank or "0" means no meeting; keep what we had then.
+				const id = (this.argStr(args, 3) ?? '').trim().replace(/[\s-]/g, '')
+				if (id && id !== '0') {
+					room.meetingId = id
+					this.instance.updateVariableValues()
+				}
 			} else if (path === 'meetingGalleryOrder') {
 				this.handleGallerySeat(room, args)
 			} else if (path === 'galleryDistributionMode') {
@@ -476,6 +489,7 @@ export class OSC {
 	private onMeetingStarted(roomID: string): void {
 		if ((this.instance.config.pollParticipantCount ?? 0) !== 0) this.roomGet(roomID, 'getParticipantCount')
 		if ((this.instance.config.pollGallerySeats ?? 0) !== 0) this.roomGet(roomID, 'getMeetingGalleryOrder')
+		this.roomGet(roomID, 'getMeetingId')
 	}
 
 	/** The meeting ID and seat list belong to the meeting that just ended. */
@@ -483,6 +497,7 @@ export class OSC {
 		room.meetingId = undefined
 		room.gallerySeats = undefined
 		room.participantCount = undefined
+		room.virtualParticipantCount = undefined
 		this.seatBuffers.delete(room.roomID)
 	}
 
