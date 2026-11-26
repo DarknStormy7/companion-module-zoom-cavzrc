@@ -102,7 +102,8 @@ export class OSC {
 			if (!this.mayBeInMeeting(id)) continue
 			this.roomGet(id, 'getMeetingGalleryOrder')
 			// CAVZRC 7.2.5+ reports the meeting ID; older versions ignore this.
-			this.roomGet(id, 'getMeetingId')
+			// It does not change during a call, so stop asking once CAVZRC has answered.
+			if (!this.instance.state.rooms[id]?.meetingIdFromCavzrc) this.roomGet(id, 'getMeetingId')
 		}
 	}
 
@@ -370,6 +371,7 @@ export class OSC {
 				const id = (this.argStr(args, 3) ?? '').trim().replace(/[\s-]/g, '')
 				if (id && id !== '0') {
 					room.meetingId = id
+					room.meetingIdFromCavzrc = true
 					this.instance.updateVariableValues()
 				}
 			} else if (path === 'meetingGalleryOrder') {
@@ -495,6 +497,7 @@ export class OSC {
 	/** The meeting ID and seat list belong to the meeting that just ended. */
 	private onMeetingEnded(room: RoomState): void {
 		room.meetingId = undefined
+		room.meetingIdFromCavzrc = undefined
 		room.gallerySeats = undefined
 		room.participantCount = undefined
 		room.virtualParticipantCount = undefined

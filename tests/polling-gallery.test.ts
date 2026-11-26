@@ -550,6 +550,11 @@ describe('meeting ID from CAVZRC 7.2.5', () => {
 		expect(t.sent()).toContain(`roomID/getMeetingId ${ROOM}`)
 		t.roomMsg('meetingId', arg('s', '891 656 1023'))
 		expect(t.instance.state.rooms[ROOM].meetingId).toBe('8916561023')
+		// Once known it is not asked again during the call.
+		t.port.send.mockClear()
+		jest.advanceTimersByTime(10000)
+		expect(t.sent()).toContain(`roomID/getMeetingGalleryOrder ${ROOM}`)
+		expect(t.sent()).not.toContain(`roomID/getMeetingId ${ROOM}`)
 		// Blank or "0" keeps the stored ID.
 		t.roomMsg('meetingId', arg('s', '0'))
 		t.roomMsg('meetingId', arg('s', ''))

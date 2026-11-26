@@ -50,7 +50,7 @@ In Assigned distribution mode a seat keeps a person's name after they leave or r
   again, ghosts are not. **Gallery: Delete seat** removes one seat (the X in the CAVZRC window).
 
 These actions need the meeting ID. Leave the field blank to use `room_N_meeting_id`. With CAVZRC
-7.2.5+ the module reads it from CAVZRC (asked when a meeting starts and with each seat poll), also for
+7.2.5+ the module reads it from CAVZRC (asked when a meeting starts, then with each seat poll until it is known), also for
 meetings started from the tablet. With older CAVZRC it is set by **Join meeting** or by
 **Gallery: Set meeting ID**. It is cleared when the meeting ends.
 
