@@ -80,7 +80,7 @@ New feedbacks: **Gallery has "not joined" seats** and **Gallery distribution mod
 
 The seat actions above need the meeting ID. Leave their Meeting ID field blank to use `room_N_meeting_id`.
 
-- **CAVZRC 7.2.5 or newer:** the module asks for it (`getMeetingId`) when a meeting starts and with every gallery seat poll, also for meetings started from the tablet. ⚠️ Not yet tested live.
+- **CAVZRC 7.2.5 or newer:** the module asks for it (`getMeetingId`) when a meeting starts and then with each gallery seat poll until CAVZRC answers, also for meetings started from the tablet. After that it is not asked again until the next meeting. ⚠️ Not yet tested live.
 - **Older CAVZRC:** CAVZRC does not send it. It is kept from this module's **Join meeting** action, or stored by hand with **Gallery: Set meeting ID** (the ID is shown in the CAVZRC Gallery Assignments dropdown).
 
 The stored ID is cleared when the room goes back to an idle status.

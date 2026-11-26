@@ -54,6 +54,8 @@ export interface RoomState {
 	virtualParticipantCount?: number
 	/** Meeting ID reported by CAVZRC 7.2.5+, or last sent with "Join meeting" / "Gallery: Set meeting ID"; cleared when the meeting ends. */
 	meetingId?: string
+	/** True once CAVZRC 7.2.5+ has reported the meeting ID for the current meeting; polling for it then stops. */
+	meetingIdFromCavzrc?: boolean
 	galleryMode?: string
 	/** Seat names in seat order (seat 1 is usually the room itself), ghosts included. */
 	gallerySeats?: string[]
