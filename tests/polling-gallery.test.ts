@@ -74,7 +74,11 @@ describe('per-query polling', () => {
 
 		t.roomMsg('meetingStatus', arg('s', 'In Meeting'))
 		// Entering a meeting asks both right away.
-		expect(t.sent()).toEqual([`roomID/getParticipantCount ${ROOM}`, `roomID/getMeetingGalleryOrder ${ROOM}`])
+		expect(t.sent()).toEqual([
+			`roomID/getParticipantCount ${ROOM}`,
+			`roomID/getMeetingGalleryOrder ${ROOM}`,
+			`roomID/getMeetingId ${ROOM}`,
+		])
 		t.port.send.mockClear()
 		jest.advanceTimersByTime(10000)
 		expect(t.sent().filter((c) => c.includes('getParticipantCount'))).toHaveLength(4)
@@ -527,5 +531,39 @@ describe('several channels on every channel action', () => {
 			[path, [1, 2, ...args]],
 			[path, [1, 4, ...args]],
 		])
+	})
+})
+
+describe('meeting ID from CAVZRC 7.2.5', () => {
+	beforeEach(() => {
+		;(UDPPort as jest.Mock).mockClear()
+		jest.useFakeTimers()
+	})
+	afterEach(() => jest.useRealTimers())
+
+	it('asks for the meeting ID with the seat poll and stores the reply', () => {
+		const t = setup({ pollGallerySeats: 10000 })
+		t.pairRoom()
+		t.roomMsg('meetingStatus', arg('s', 'In Meeting'))
+		t.port.send.mockClear()
+		jest.advanceTimersByTime(10000)
+		expect(t.sent()).toContain(`roomID/getMeetingId ${ROOM}`)
+		t.roomMsg('meetingId', arg('s', '891 656 1023'))
+		expect(t.instance.state.rooms[ROOM].meetingId).toBe('8916561023')
+		// Blank or "0" keeps the stored ID.
+		t.roomMsg('meetingId', arg('s', '0'))
+		t.roomMsg('meetingId', arg('s', ''))
+		expect(t.instance.state.rooms[ROOM].meetingId).toBe('8916561023')
+		// Cleared when the meeting ends.
+		t.roomMsg('meetingStatus', arg('s', 'Idle'))
+		expect(t.instance.state.rooms[ROOM].meetingId).toBeUndefined()
+	})
+
+	it('reads the virtual participant count', () => {
+		const t = setup()
+		t.pairRoom()
+		t.roomMsg('participantCount', arg('i', 9), arg('i', 2))
+		expect(t.instance.state.rooms[ROOM].participantCount).toBe(9)
+		expect(t.instance.state.rooms[ROOM].virtualParticipantCount).toBe(2)
 	})
 })

@@ -49,9 +49,10 @@ In Assigned distribution mode a seat keeps a person's name after they leave or r
 - **Gallery: Clear all seats of the meeting** removes every seat; people still in the call are seated
   again, ghosts are not. **Gallery: Delete seat** removes one seat (the X in the CAVZRC window).
 
-These actions need the meeting ID. Leave the field blank to use `room_N_meeting_id`, which is set by
-**Join meeting** and by **Gallery: Set meeting ID** (for meetings started from the tablet), and is
-cleared when the meeting ends. CAVZRC never reports the meeting ID itself.
+These actions need the meeting ID. Leave the field blank to use `room_N_meeting_id`. With CAVZRC
+7.2.5+ the module reads it from CAVZRC (asked when a meeting starts and with each seat poll), also for
+meetings started from the tablet. With older CAVZRC it is set by **Join meeting** or by
+**Gallery: Set meeting ID**. It is cleared when the meeting ends.
 
 **HWIO: Set tile aspect ratio** sets one or more channels (e.g. `1,3,4,5`) to a recommended ratio for a
 layout (1x2 on 1920x1080 = 0.889, 2x2 = 1.778, 2x3 = 1.185), a custom value, or "Match the current

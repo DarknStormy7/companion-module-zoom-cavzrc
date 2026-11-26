@@ -2,7 +2,7 @@
 
 Bitfocus Companion module for **Custom AV for Zoom Rooms Controller (CAVZRC)**. Control Zoom Rooms via OSC from Companion: join/leave meetings, mute, NDI/HWIO/Dante outputs, device settings, overlays, content share, and more. Feedbacks and variables update when CAVZRC sends OSC back to Companion.
 
-**Requirements:** Zoom Rooms 6.5.0+, CAVZRC 1.2.0+ (7.1.0+ for the gallery grid size and exclude options). The CAVZRC OSC API is in Beta.
+**Requirements:** Zoom Rooms 6.5.0+, CAVZRC 1.2.0+ (7.1.0+ for the gallery grid size and exclude options, 7.2.5+ for the meeting ID). The CAVZRC OSC API is in Beta.
 
 > **This is a fork** of [bitfocus/companion-module-zoom-cavzrc](https://github.com/bitfocus/companion-module-zoom-cavzrc), built for rooms that drive many SDI/HDMI outputs from CAVZRC. The module in the Companion store is the upstream one and does not have these changes. To use this fork, see [Install this fork](#install-this-fork-in-companion).
 
@@ -18,7 +18,7 @@ Bitfocus Companion module for **Custom AV for Zoom Rooms Controller (CAVZRC)**. 
 | [Channels by name](#channels-by-name) | Put `$(cavzrc:room_1_hwio_<name>_channel)` in a Channel field, so a button follows a screen even if its number changes | ✅ |
 | [Several channels](#several-channels-in-one-action) | Every HWIO, NDI and Dante channel action can target a list of channels, one after the other | ✅ |
 | [Gallery seats](#gallery-not-joined-seats-cavzrc-71) | Clear `<name> not joined` seats, assign and swap seats (CAVZRC 7.1) | ✅ / ⚠️ |
-| [Meeting ID](#the-meeting-id) | Cannot be read from CAVZRC; typed by hand or kept from **Join meeting** | — |
+| [Meeting ID](#the-meeting-id) | Read from CAVZRC 7.2.5+ automatically, so ghost clearing works for tablet joins | ⚠️ |
 | [HWIO layout](#hwio-layout) | Gallery grid size and tile aspect ratio per output, applied one channel at a time | ✅ |
 | [Fixes](#fixes) | Room index, room lists, "In meeting" feedback, variables in action fields, connection health | ✅ |
 
@@ -78,16 +78,12 @@ New feedbacks: **Gallery has "not joined" seats** and **Gallery distribution mod
 
 ### The meeting ID
 
-**The meeting ID cannot be read from CAVZRC or Companion.** CAVZRC never sends it out, so neither this module nor Companion can find out which meeting the room is in.
+The seat actions above need the meeting ID. Leave their Meeting ID field blank to use `room_N_meeting_id`.
 
-The seat actions above still need it, so it is given by hand:
+- **CAVZRC 7.2.5 or newer:** the module asks for it (`getMeetingId`) when a meeting starts and with every gallery seat poll, also for meetings started from the tablet. ⚠️ Not yet tested live.
+- **Older CAVZRC:** CAVZRC does not send it. It is kept from this module's **Join meeting** action, or stored by hand with **Gallery: Set meeting ID** (the ID is shown in the CAVZRC Gallery Assignments dropdown).
 
-- type it in the action, or
-- store it once per meeting with **Gallery: Set meeting ID** (the ID is shown in the CAVZRC Gallery Assignments dropdown). A seat action with a blank meeting ID field then uses the stored value, `room_N_meeting_id`.
-
-The only exception: a meeting joined with this module's own **Join meeting** action. The module keeps the ID typed in that action. Meetings started from the Zoom Rooms tablet or the CAVZRC window are not known to the module.
-
-The stored ID is cleared when the room goes back to an idle status. ⚠️ The module expects "Idle" or "Not in meeting"; not yet confirmed on live traffic.
+The stored ID is cleared when the room goes back to an idle status.
 
 ### HWIO layout
 
@@ -217,7 +213,7 @@ Updated from CAVZRC when the **Companion listen port** is set (non-zero):
 - **added_rooms_count**, **paired_rooms_count** — Counts of added and paired rooms.
 - **added_rooms_list**, **paired_rooms_list** — Comma-separated room names.
 - **room_1** … **room_10** — Per-room: **id**, **cavzrc_index**, **name**, **meeting_status**, **participant_count**, **mute** (Muted/Unmuted), **camera** (On/Off), **ndi_count** / **hwio_count** / **dante_count**.
-- Gallery, per room: **meeting_id** (only what was typed in Join meeting or Set meeting ID, never read from CAVZRC), **gallery_mode**, **gallery_seats**, **gallery_ghosts** (estimated "not joined" seats), **gallery_names**, **grid_size** (e.g. `1x2`), **exclude_self**, **exclude_hosts**, **exclude_no_video**.
+- Gallery, per room: **meeting_id** (from CAVZRC 7.2.5+, Join meeting or Set meeting ID), **virtual_participant_count** (CAVZRC 7.2.5+), **gallery_mode**, **gallery_seats**, **gallery_ghosts** (estimated "not joined" seats), **gallery_names**, **grid_size** (e.g. `1x2`), **exclude_self**, **exclude_hosts**, **exclude_no_video**.
 - Channels, per room: `room_N_hwio_<name>_active/mode/content/selection/resolution_fps/audio_mix/channel`, `room_N_ndi_<index>_*`, `room_N_dante_<index>_*`. `_channel` is the HWIO channel number, useful when channels move after a restart.
 
 Use these in button labels, stream deck text, or conditional logic.

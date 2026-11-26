@@ -10,6 +10,7 @@ const ROOM_SLOT_FIELDS = [
 	'name',
 	'meeting_status',
 	'participant_count',
+	'virtual_participant_count',
 	'mute',
 	'camera',
 	'ndi_count',
@@ -77,6 +78,7 @@ export function updateVariableValues(instance: ZoomRoomsInstance): void {
 		const room = state.rooms[r.roomID]
 		variables[`room_${n}_meeting_status`] = room?.meetingStatus ?? '—'
 		variables[`room_${n}_participant_count`] = room?.participantCount ?? '—'
+		variables[`room_${n}_virtual_participant_count`] = room?.virtualParticipantCount ?? '—'
 		variables[`room_${n}_mute`] = room?.muteStatus === true ? 'Unmuted' : room?.muteStatus === false ? 'Muted' : '—'
 		variables[`room_${n}_camera`] = room?.cameraStatus === true ? 'On' : room?.cameraStatus === false ? 'Off' : '—'
 		variables[`room_${n}_ndi_count`] = room?.ndiChannelCount ?? '—'
