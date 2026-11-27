@@ -13,12 +13,31 @@ import {
 import { FeedbackIdRoomStatus } from './feedbacks/feedback-room-status.js'
 import { FeedbackIdChannelStatus } from './feedbacks/feedback-channels.js'
 import { FeedbackIdGallery } from './feedbacks/feedback-gallery.js'
+import { channelSlug } from './variables/variable-definitions.js'
 
 const JOIN_COOLDOWN_MS = 10_000
 const STALENESS_CHECK_MS = 10_000
 const ROOM_LIST_RECOVERY_MS = 10_000
 /** Gap between getHWIOChannelConfig requests, so each reply can be matched to its channel number. */
 const ROUTING_REQUEST_GAP_MS = 150
+/** How long "Map screens" waits for CAVZRC to answer one question before moving on. */
+const SCAN_REPLY_TIMEOUT_MS = 400
+/** Gap between "Content gallery" and "Gallery selection" on one screen. */
+const GALLERY_SELECT_DELAY_MS = 200
+
+/** What "HWIO: Show on screen" puts on a screen. */
+export type ScreenContent =
+	| { kind: 'gallery'; page: number }
+	| { kind: 'activeSpeaker' }
+	| { kind: 'screenshare' }
+	| { kind: 'off' }
+
+interface ScreenMapRun {
+	scanned: number
+	ok: string[]
+	missing: string[]
+	error?: string
+}
 
 /** sendCommand argument; numbers are sent as int unless wrapped as { type: 'f' }. */
 export type OscSendArg = string | number | boolean | { type: 'f'; value: number }
@@ -45,6 +64,14 @@ export class OSC {
 	private routingPending: Set<string> = new Set()
 	private routingQueue: Map<string, number[]> = new Map()
 	private seatBuffers: Map<string, SeatBuffer> = new Map()
+	/** "Map screens" scan in progress per room; screen actions wait for it. */
+	private screenScans: Map<string, Promise<Record<string, number>>> = new Map()
+	/** Screen actions per room, one after the other. */
+	private screenQueues: Map<string, Promise<unknown>> = new Map()
+	private screenRuns: Map<string, ScreenMapRun> = new Map()
+	private scanChannelWaiter: Map<string, { channel: number; done: (name: string, active: boolean) => void }> = new Map()
+	private scanCountWaiter: Map<string, (count: number) => void> = new Map()
+	private sleepTimers: Set<ReturnType<typeof setTimeout>> = new Set()
 
 	constructor(instance: ZoomRoomsInstance) {
 		this.instance = instance
@@ -121,6 +148,188 @@ export class OSC {
 			this.routingPending.add(id)
 			this.roomGet(id, 'getHWIOChannelCount')
 		}
+	}
+
+	/**
+	 * "HWIO: Map screens": asks CAVZRC, one channel at a time, which channel name sits on
+	 * which channel number (they move after a Zoom Rooms restart). Each question waits for
+	 * its answer, so a channel that does not answer can never shift the others.
+	 * A second press while a scan runs joins that scan.
+	 */
+	public async scanScreens(roomID: string): Promise<Record<string, number>> {
+		const running = this.screenScans.get(roomID)
+		if (running) return running
+		this.screenRuns.set(roomID, { scanned: 0, ok: [], missing: [] })
+		this.setScreenMapStatus(roomID, 'Scanning…')
+		const scan = this.runScreenScan(roomID)
+			.catch((e: unknown) => {
+				const run = this.screenRuns.get(roomID)
+				if (run) run.error = e instanceof Error ? e.message : String(e)
+				this.instance.log('error', `Map screens: ${run?.error}`)
+				this.updateScreenMapStatus(roomID)
+				return {} as Record<string, number>
+			})
+			.finally(() => this.screenScans.delete(roomID))
+		this.screenScans.set(roomID, scan)
+		return scan
+	}
+
+	private async runScreenScan(roomID: string): Promise<Record<string, number>> {
+		// A background routing refresh would answer with the same message; stop it.
+		for (const t of this.routingTimers) clearTimeout(t)
+		this.routingTimers = []
+		this.routingQueue.delete(roomID)
+		this.routingPending.delete(roomID)
+
+		const askedCount = await this.waitFor<number>(
+			(done) => this.scanCountWaiter.set(roomID, done),
+			() => this.scanCountWaiter.delete(roomID),
+			() => this.roomGet(roomID, 'getHWIOChannelCount'),
+		)
+		const count = askedCount ?? this.instance.state.rooms[roomID]?.hwioChannelCount ?? 0
+		if (!count) throw new Error('CAVZRC did not report any HWIO channels. Is CAVZRC running and the room paired?')
+
+		const found: Record<string, number> = {}
+		for (let ch = 1; ch <= count; ch++) {
+			const reply = await this.waitFor<{ name: string; active: boolean }>(
+				(done) => this.scanChannelWaiter.set(roomID, { channel: ch, done: (name, active) => done({ name, active }) }),
+				() => this.scanChannelWaiter.delete(roomID),
+				() => this.roomGet(roomID, 'getHWIOChannelConfig', [ch]),
+			)
+			if (reply && reply.active && reply.name.trim() !== '') found[reply.name] = ch
+		}
+
+		const room = this.instance.state.rooms[roomID]
+		if (room) {
+			const before = Object.keys(room.hwioChannelNumbers ?? {})
+				.sort()
+				.join('|')
+			room.hwioChannelNumbers = { ...found }
+			if (Object.keys(found).sort().join('|') !== before) this.instance.refreshVariableDefinitions()
+		}
+		const run = this.screenRuns.get(roomID)
+		if (run) run.scanned = Object.keys(found).length
+		this.instance.log(
+			'info',
+			`Map screens: ${Object.keys(found).length} of ${count} channels named: ${Object.entries(found)
+				.map(([n, c]) => `${n}=${c}`)
+				.join(', ')}`,
+		)
+		this.updateScreenMapStatus(roomID)
+		return found
+	}
+
+	/**
+	 * "HWIO: Show on screen": finds the channel by its name (waiting for a running scan
+	 * first) and sets its content. Screens of one room go one after the other, gapMs apart,
+	 * so a button with many of these never floods CAVZRC.
+	 */
+	public async showOnScreen(
+		roomID: string,
+		screenName: string,
+		content: ScreenContent,
+		gapMs: number,
+	): Promise<boolean> {
+		const previous = this.screenQueues.get(roomID) ?? Promise.resolve()
+		const job = previous.then(async () => {
+			await this.screenScans.get(roomID)
+			const ch = this.findScreenChannel(roomID, screenName)
+			const run = this.screenRuns.get(roomID)
+			if (ch === undefined) {
+				this.instance.log('warn', `Map screens: no HWIO channel named "${screenName}" (Desktop Video Setup label)`)
+				if (run && !run.missing.includes(screenName)) run.missing.push(screenName)
+				this.updateScreenMapStatus(roomID)
+				return false
+			}
+			this.instance.log('debug', `Map screens: ${screenName} -> channel ${ch}`)
+			if (content.kind === 'gallery') {
+				this.roomGet(roomID, 'setHWIOContentGallery', [ch])
+				await this.sleep(GALLERY_SELECT_DELAY_MS)
+				this.roomGet(roomID, 'setHWIOGallerySelection', [ch, content.page])
+			} else if (content.kind === 'activeSpeaker') {
+				this.roomGet(roomID, 'setHWIOContentActiveSpeaker', [ch])
+			} else if (content.kind === 'screenshare') {
+				this.roomGet(roomID, 'setHWIOContentScreenshare', [ch])
+			} else {
+				this.roomGet(roomID, 'setHWIOContentOff', [ch])
+			}
+			if (run && !run.ok.includes(screenName)) run.ok.push(screenName)
+			this.updateScreenMapStatus(roomID)
+			await this.sleep(gapMs)
+			return true
+		})
+		this.screenQueues.set(
+			roomID,
+			job.catch(() => undefined),
+		)
+		return job
+	}
+
+	/** Channel number for a channel name, ignoring case, spaces and punctuation. */
+	private findScreenChannel(roomID: string, screenName: string): number | undefined {
+		const numbers = this.instance.state.rooms[roomID]?.hwioChannelNumbers ?? {}
+		if (numbers[screenName] !== undefined) return numbers[screenName]
+		const want = channelSlug(screenName)
+		if (!want) return undefined
+		for (const [name, ch] of Object.entries(numbers)) if (channelSlug(name) === want) return ch
+		return undefined
+	}
+
+	private updateScreenMapStatus(roomID: string): void {
+		const run = this.screenRuns.get(roomID)
+		if (!run) return
+		let text: string
+		if (run.error) text = 'Failed: CAVZRC did not answer'
+		else if (run.missing.length > 0) text = `${run.ok.length} OK, missing: ${run.missing.join(', ')}`
+		else if (run.ok.length > 0) text = `${run.ok.length} OK`
+		else text = `${run.scanned} channels found`
+		this.setScreenMapStatus(roomID, text)
+	}
+
+	private setScreenMapStatus(roomID: string, text: string): void {
+		const state = this.instance.state
+		if (!state.rooms[roomID]) {
+			const info = state.pairedRooms.find((r) => r.roomID === roomID)
+			if (!info) return
+			state.rooms[roomID] = { roomID, roomName: info.roomName, roomIndex: info.roomIndex }
+		}
+		const room = state.rooms[roomID]
+		room.screenMapStatus = text
+		this.instance.updateVariableValues()
+	}
+
+	/** Sends a question and waits for its answer, or gives up after SCAN_REPLY_TIMEOUT_MS. */
+	private async waitFor<T>(
+		arm: (done: (v: T) => void) => void,
+		disarm: () => void,
+		ask: () => void,
+	): Promise<T | undefined> {
+		return new Promise((resolve) => {
+			const timer = setTimeout(() => {
+				this.sleepTimers.delete(timer)
+				disarm()
+				resolve(undefined)
+			}, SCAN_REPLY_TIMEOUT_MS)
+			this.sleepTimers.add(timer)
+			arm((v) => {
+				clearTimeout(timer)
+				this.sleepTimers.delete(timer)
+				disarm()
+				resolve(v)
+			})
+			ask()
+		})
+	}
+
+	private async sleep(ms: number): Promise<void> {
+		if (!(ms > 0)) return Promise.resolve()
+		return new Promise((resolve) => {
+			const timer = setTimeout(() => {
+				this.sleepTimers.delete(timer)
+				resolve()
+			}, ms)
+			this.sleepTimers.add(timer)
+		})
 	}
 
 	/** Everything the module can ask for, once. Used by the "Refresh all now" action. */
@@ -414,6 +623,7 @@ export class OSC {
 			} else if (path === 'channelCountHWIO') {
 				room.hwioChannelCount = this.argInt(args, 3) ?? 0
 				this.instance.updateVariableValues()
+				this.scanCountWaiter.get(roomID)?.(room.hwioChannelCount)
 				if (this.routingPending.delete(roomID)) this.requestChannelConfigs(roomID, room.hwioChannelCount)
 			} else if (path === 'channelCountDante') {
 				room.danteChannelCount = this.argInt(args, 3) ?? 0
@@ -437,7 +647,8 @@ export class OSC {
 				// str resolution_fps, int audio_mix
 				const isActive = this.argBool(args, 3)
 				const channelName = this.argStr(args, 4)
-				const requested = this.routingQueue.get(roomID)?.shift()
+				const waiter = this.scanChannelWaiter.get(roomID)
+				const requested = waiter ? waiter.channel : this.routingQueue.get(roomID)?.shift()
 				if (channelName !== undefined && channelName !== '') {
 					if (requested !== undefined) {
 						room.hwioChannelNumbers ??= {}
@@ -461,6 +672,7 @@ export class OSC {
 						FeedbackIdChannelStatus.HwioChannelSelection,
 					)
 				}
+				waiter?.done(channelName ?? '', isActive ?? false)
 			} else if (path === 'channelConfigDante') {
 				// int index, int status, str content, str selection, str signal
 				const idx = this.argInt(args, 3)
@@ -606,6 +818,8 @@ export class OSC {
 		this.pollTimers = []
 		for (const t of this.routingTimers) clearTimeout(t)
 		this.routingTimers = []
+		for (const t of this.sleepTimers) clearTimeout(t)
+		this.sleepTimers.clear()
 		if (this.roomListInterval !== null) {
 			clearInterval(this.roomListInterval)
 			this.roomListInterval = null

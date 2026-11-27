@@ -16,6 +16,7 @@ Bitfocus Companion module for **Custom AV for Zoom Rooms Controller (CAVZRC)**. 
 | ------- | -------- | ------ |
 | [Polling](#polling-one-setting-per-query) | Variables fill themselves; each query has its own interval or can be turned off | ✅ |
 | [Channels by name](#channels-by-name) | Put `$(cavzrc:room_1_hwio_<name>_channel)` in a Channel field, so a button follows a screen even if its number changes | ✅ |
+| [Map screens with one button](#map-screens-with-one-button) | One button finds every screen's channel number by name and puts the right content on it | ⚠️ |
 | [Several channels](#several-channels-in-one-action) | Every HWIO, NDI and Dante channel action can target a list of channels, one after the other | ✅ |
 | [Gallery seats](#gallery-not-joined-seats-cavzrc-71) | Clear `<name> not joined` seats, assign and swap seats (CAVZRC 7.1) | ✅ / ⚠️ |
 | [Meeting ID](#the-meeting-id) | Read from CAVZRC 7.2.5+ automatically, so ghost clearing works for tablet joins | ⚠️ |
@@ -55,6 +56,23 @@ CAVZRC commands only take a channel number. With **HWIO channel routing** pollin
 - `$(cavzrc:room_N_hwio_<name>_channel)`: the name is lowercased and anything other than a letter or digit becomes `_`. Example: a channel named "Screen A-1" on channel 3 gives `$(cavzrc:room_1_hwio_screen_a_1_channel)` = `3`.
 
 The **Channel** field of every HWIO, NDI and Dante action accepts a number or a variable. Put the variable there and the button follows the screen even if channel numbers change after a restart. If the name is unknown, the variable is empty and the action sends nothing (an error is logged); it never falls back to channel 1.
+
+### Map screens with one button
+
+After a Zoom Rooms restart the DeckLink channel numbers shuffle. Two actions find each screen again by its Desktop Video Setup channel name and re-apply its content, from one Companion button:
+
+1. **HWIO: Map screens (find channel numbers by name)**: asks CAVZRC for the HWIO channel count, then the name of each channel, one at a time (each question waits up to 400 ms for its answer, so a channel that stays silent never shifts the others). Only enabled channels with a name count. The `room_N_hwio_<name>_channel` variables are updated with the new numbers.
+2. **HWIO: Show on screen (by channel name)**, one per screen: the **Screen** name as typed in Desktop Video Setup (case, spaces and punctuation are ignored), and what to **Show**: Gallery page (1 = first page), Active speaker, Screen share or Off. A gallery screen gets "Content gallery", then 200 ms later "Gallery selection". **Wait before the next screen** defaults to 150 ms.
+
+Put "Map screens" first on the button and the screens after it. The screens wait for the scan to finish and then go one after the other, so the button works whether Companion runs its actions at the same time or in sequence. A screen name that is not found is skipped and listed.
+
+`$(cavzrc:room_N_screen_map)` shows the result: `Scanning…`, `13 OK`, `12 OK, missing: SCREEN_7`, or `Failed: CAVZRC did not answer`. Put it in the button text.
+
+**Preset:** Presets → HWIO → **Map screens (example, edit the screen names)** has "Map screens" plus four example screens (`SCREEN_1` … `SCREEN_4`). Drag it onto a page, set the room, replace the names with your own Desktop Video Setup channel names, and add one "Show on screen" per screen.
+
+Buttons that already use a channel number variable can use `$(cavzrc:room_N_hwio_<name>_channel)`, which "Map screens" keeps up to date.
+
+To run it by itself after a restart, add a Companion trigger (e.g. on startup, or when `$(cavzrc:room_1_meeting_status)` changes) that presses the button.
 
 ### Several channels in one action
 
@@ -187,6 +205,7 @@ The module exposes CAVZRC’s OSC controls so you can drive Zoom Rooms from Comp
 - Set **input selection** and **content**: Off, Test Signal, Participant, Active Speaker, Gallery, Screenshare, Spotlight, Pin Group.
 - Set **resolution/frame rate**, **audio mix**, and participant/gallery/screenshare/pin selection per channel.
 - **Get HWIO channel config** / **channel count** / **supported resolution and frame rate**.
+- **Map screens** and **Show on screen (by channel name)**: see [Map screens with one button](#map-screens-with-one-button).
 
 ### Dante
 
@@ -246,7 +265,7 @@ Updated from CAVZRC when the **Companion listen port** is set (non-zero):
 - **added_rooms_count**, **paired_rooms_count** — Counts of added and paired rooms.
 - **added_rooms_list**, **paired_rooms_list** — Comma-separated room names.
 - **room_1** … **room_10** — Per-room: **id**, **cavzrc_index**, **name**, **meeting_status**, **participant_count**, **mute** (Muted/Unmuted), **camera** (On/Off), **ndi_count** / **hwio_count** / **dante_count**.
-- Gallery, per room: **meeting_id** (from CAVZRC 7.2.5+, Join meeting or Set meeting ID), **virtual_participant_count** (CAVZRC 7.2.5+), **gallery_mode**, **gallery_seats**, **gallery_ghosts** (estimated "not joined" seats), **gallery_names**, **grid_size** (e.g. `1x2`), **exclude_self**, **exclude_hosts**, **exclude_no_video**.
+- Gallery, per room: **meeting_id** (from CAVZRC 7.2.5+, Join meeting or Set meeting ID), **virtual_participant_count** (CAVZRC 7.2.5+), **gallery_mode**, **gallery_seats**, **gallery_ghosts** (estimated "not joined" seats), **gallery_names**, **grid_size** (e.g. `1x2`), **exclude_self**, **exclude_hosts**, **exclude_no_video**, **screen_map** (result of the last Map screens).
 - Channels, per room: `room_N_hwio_<name>_active/mode/content/selection/resolution_fps/audio_mix/channel`, `room_N_ndi_<index>_*`, `room_N_dante_<index>_*`. `_channel` is the HWIO channel number, useful when channels move after a restart.
 
 Use these in button labels, stream deck text, or conditional logic.

@@ -25,6 +25,7 @@ const ROOM_SLOT_FIELDS = [
 	'exclude_self',
 	'exclude_hosts',
 	'exclude_no_video',
+	'screen_map',
 ]
 
 const yesNo = (v: boolean | undefined) => (v === true ? 'Yes' : v === false ? 'No' : '—')
@@ -96,6 +97,7 @@ export function updateVariableValues(instance: ZoomRoomsInstance): void {
 		variables[`room_${n}_exclude_self`] = yesNo(room?.excludeSelf)
 		variables[`room_${n}_exclude_hosts`] = yesNo(room?.excludeHostCoHost)
 		variables[`room_${n}_exclude_no_video`] = yesNo(room?.excludeNonVideo)
+		variables[`room_${n}_screen_map`] = room?.screenMapStatus ?? '—'
 
 		// Channel detail values (definitions are refreshed by osc.ts when a
 		// new channel key first appears; values are written on every update).
