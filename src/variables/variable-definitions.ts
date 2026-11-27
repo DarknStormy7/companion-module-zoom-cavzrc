@@ -42,6 +42,7 @@ export function GetVariableDefinitions(instance: ZoomRoomsInstance): CompanionVa
 		definitions.push({ variableId: `room_${n}_exclude_self`, name: `Room ${n} gallery excludes self` })
 		definitions.push({ variableId: `room_${n}_exclude_hosts`, name: `Room ${n} gallery excludes hosts/co-hosts` })
 		definitions.push({ variableId: `room_${n}_exclude_no_video`, name: `Room ${n} gallery excludes no-video` })
+		definitions.push({ variableId: `room_${n}_screen_map`, name: `Room ${n} result of the last "Map screens"` })
 	}
 
 	// Channel detail variables are derived from what CAVZRC has actually

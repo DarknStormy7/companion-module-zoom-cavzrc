@@ -66,6 +66,8 @@ export interface RoomState {
 	excludeNonVideo?: boolean
 	/** HWIO channel number each channel name was last read from (filled by the routing refresh). */
 	hwioChannelNumbers?: Record<string, number>
+	/** Result of the last "Map screens" run, for the screen_map variable. */
+	screenMapStatus?: string
 	overlayConfig?: {
 		namePosition: number
 		showNametag: boolean
