@@ -87,7 +87,7 @@ An entry that is not a number (such as an unknown name) is skipped with a warnin
 
 In **Assigned** distribution mode a seat keeps a person's name after they leave or rename, shown as `<name> not joined`. New actions:
 
-- ✅ **Gallery: Clear all seats of the meeting**: removes every seat; people still in the call are seated again, "not joined" seats are not. ⚠️ Not yet watched on the screens: people may move to another screen.
+- ✅ **Gallery: Clear all seats of the meeting**: removes every seat; people still in the call are seated again, "not joined" seats are not. ✅ Tested live: the "not joined" seats disappear and the people in the call stay on their screens.
 - ✅ **Gallery: Delete seat**: removes one seat, like the X in the CAVZRC Gallery Assignments window.
 - ✅ **Gallery: Set distribution mode**.
 - ⚠️ **Gallery: Assign participant to seat**, **Swap two seats**, **Reload assignments from CSV**.
