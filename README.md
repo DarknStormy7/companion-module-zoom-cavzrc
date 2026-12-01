@@ -16,15 +16,15 @@ Bitfocus Companion module for **Custom AV for Zoom Rooms Controller (CAVZRC)**. 
 | ------- | -------- | ------ |
 | [Polling](#polling-one-setting-per-query) | Variables fill themselves; each query has its own interval or can be turned off | ✅ |
 | [Channels by name](#channels-by-name) | Put `$(cavzrc:room_1_hwio_<name>_channel)` in a Channel field, so a button follows a screen even if its number changes | ✅ |
-| [Map screens with one button](#map-screens-with-one-button) | One button finds every screen's channel number by name and puts the right content on it | ⚠️ |
+| [Map screens with one button](#map-screens-with-one-button) | One button finds every screen's channel number by name and puts the right content on it | ✅ |
 | [Several channels](#several-channels-in-one-action) | Every HWIO, NDI and Dante channel action can target a list of channels, one after the other | ✅ |
 | [Gallery seats](#gallery-not-joined-seats-cavzrc-71) | Clear `<name> not joined` seats, assign and swap seats (CAVZRC 7.1) | ✅ / ⚠️ |
-| [Meeting ID](#the-meeting-id) | Read from CAVZRC 7.2.5+ automatically, so ghost clearing works for tablet joins | ⚠️ |
+| [Meeting ID](#the-meeting-id) | Read from CAVZRC 7.2.5+ automatically, so ghost clearing works for tablet joins | ✅ |
 | [HWIO layout](#hwio-layout) | Gallery grid size and tile aspect ratio per output, applied one channel at a time | ✅ |
-| [Automation with triggers](#automation-with-companion-triggers) | Clear "not joined" seats and change the layout by participant count, with no operator | ⚠️ |
+| [Automation with triggers](#automation-with-companion-triggers) | Clear "not joined" seats and change the layout by participant count, with no operator | ✅ |
 | [Fixes](#fixes) | Room index, room lists, "In meeting" feedback, variables in action fields, connection health | ✅ |
 
-✅ tested on a live CAVZRC 7.1.0 · ⚠️ not tested live yet (CAVZRC 7.2.5 features need a room on 7.2.5)
+✅ tested on a live room (CAVZRC 7.1.0, and 7.2.5 for the meeting ID) · ⚠️ not tested live yet
 
 ### Install this fork in Companion
 
@@ -99,7 +99,7 @@ New feedbacks: **Gallery has "not joined" seats** and **Gallery distribution mod
 
 The seat actions above need the meeting ID. Leave their Meeting ID field blank to use `room_N_meeting_id`.
 
-- **CAVZRC 7.2.5 or newer:** the module asks for it (`getMeetingId`) when a meeting starts and then with each gallery seat poll until CAVZRC answers, also for meetings started from the tablet. After that it is not asked again until the next meeting. ⚠️ Not yet tested live.
+- **CAVZRC 7.2.5 or newer:** the module asks for it (`getMeetingId`) when a meeting starts and then with each gallery seat poll until CAVZRC answers, also for meetings started from the tablet. After that it is not asked again until the next meeting. ✅ Tested live on CAVZRC 7.2.5.
 - **Older CAVZRC:** CAVZRC does not send it. It is kept from this module's **Join meeting** action, or stored by hand with **Gallery: Set meeting ID** (the ID is shown in the CAVZRC Gallery Assignments dropdown).
 
 The stored ID is cleared when the room goes back to an idle status.
