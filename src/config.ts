@@ -12,6 +12,8 @@ export interface ZoomRoomsConfig {
 	pollChannelRouting: number
 	roomListInterval: number
 	stalenessTimeoutSec: number
+	/** Seconds after the participant count drops before "not joined" seats are cleared; 0 = off. */
+	autoClearGhostsSec?: number
 }
 
 export function GetConfigFields(): SomeCompanionConfigField[] {
@@ -98,6 +100,21 @@ export function GetConfigFields(): SomeCompanionConfigField[] {
 				{ id: 5000, label: 'Every 5 seconds' },
 				{ id: 10000, label: 'Every 10 seconds' },
 				{ id: 30000, label: 'Every 30 seconds' },
+			],
+		},
+		{
+			type: 'dropdown',
+			id: 'autoClearGhostsSec',
+			label: 'Clear "not joined" seats when someone leaves',
+			tooltip:
+				'When the participant count goes down, clears all seats of the meeting (people still in the call keep their seat) after this delay. Uses the meeting ID from CAVZRC 7.2.5+ or "Gallery: Set meeting ID". Works even when hosts are excluded from the gallery.',
+			width: 6,
+			default: 0,
+			choices: [
+				{ id: 0, label: 'Off' },
+				{ id: 5, label: 'After 5 seconds' },
+				{ id: 10, label: 'After 10 seconds' },
+				{ id: 30, label: 'After 30 seconds' },
 			],
 		},
 		{

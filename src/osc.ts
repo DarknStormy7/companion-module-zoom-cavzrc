@@ -72,6 +72,8 @@ export class OSC {
 	private scanChannelWaiter: Map<string, { channel: number; done: (name: string, active: boolean) => void }> = new Map()
 	private scanCountWaiter: Map<string, (count: number) => void> = new Map()
 	private sleepTimers: Set<ReturnType<typeof setTimeout>> = new Set()
+	/** Pending "clear not joined seats" per room, started when the participant count drops. */
+	private ghostClearTimers: Map<string, ReturnType<typeof setTimeout>> = new Map()
 
 	constructor(instance: ZoomRoomsInstance) {
 		this.instance = instance
@@ -570,7 +572,11 @@ export class OSC {
 				this.instance.updateVariableValues()
 				this.instance.checkFeedbacks(FeedbackIdRoomStatus.InMeeting, FeedbackIdGallery.GhostSeats)
 			} else if (path === 'participantCount') {
+				const before = room.participantCount
 				room.participantCount = this.argInt(args, 3)
+				if (before !== undefined && room.participantCount !== undefined && room.participantCount < before) {
+					this.scheduleGhostClear(room)
+				}
 				// CAVZRC 7.2.5+ adds the virtual participant count.
 				room.virtualParticipantCount = this.argInt(args, 4)
 				this.instance.updateVariableValues()
@@ -706,8 +712,41 @@ export class OSC {
 		this.roomGet(roomID, 'getMeetingId')
 	}
 
+	/**
+	 * Someone left: their seat stays as "<name> not joined". Clear all seats of the
+	 * meeting after the configured delay (a later leave restarts the delay); people
+	 * still in the call are seated again by CAVZRC. This does not rely on the
+	 * "not joined" estimate, which hosts excluded from the gallery throw off.
+	 */
+	private scheduleGhostClear(room: RoomState): void {
+		const sec = Number(this.instance.config.autoClearGhostsSec ?? 0)
+		if (!(sec > 0)) return
+		const roomID = room.roomID
+		const pending = this.ghostClearTimers.get(roomID)
+		if (pending) clearTimeout(pending)
+		this.ghostClearTimers.set(
+			roomID,
+			setTimeout(() => {
+				this.ghostClearTimers.delete(roomID)
+				const current = this.instance.state.rooms[roomID]
+				if (!current || !isInMeetingStatus(current.meetingStatus)) return
+				if (!current.meetingId) {
+					this.instance.log('warn', `Clear "not joined" seats: no meeting ID known for ${current.roomName || roomID}`)
+					this.roomGet(roomID, 'getMeetingId')
+					return
+				}
+				this.instance.log('info', `Someone left ${current.roomName || roomID}: clearing "not joined" seats`)
+				this.roomGet(roomID, 'removeGalleryAssignment', [current.meetingId])
+				if ((this.instance.config.pollGallerySeats ?? 0) !== 0) this.roomGet(roomID, 'getMeetingGalleryOrder')
+			}, sec * 1000),
+		)
+	}
+
 	/** The meeting ID and seat list belong to the meeting that just ended. */
 	private onMeetingEnded(room: RoomState): void {
+		const pendingClear = this.ghostClearTimers.get(room.roomID)
+		if (pendingClear) clearTimeout(pendingClear)
+		this.ghostClearTimers.delete(room.roomID)
 		room.meetingId = undefined
 		room.meetingIdFromCavzrc = undefined
 		room.gallerySeats = undefined
@@ -820,6 +859,8 @@ export class OSC {
 		this.routingTimers = []
 		for (const t of this.sleepTimers) clearTimeout(t)
 		this.sleepTimers.clear()
+		for (const t of this.ghostClearTimers.values()) clearTimeout(t)
+		this.ghostClearTimers.clear()
 		if (this.roomListInterval !== null) {
 			clearInterval(this.roomListInterval)
 			this.roomListInterval = null

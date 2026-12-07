@@ -122,11 +122,9 @@ No module setting is needed: build these in Companion under **Triggers**. Variab
 
 **Clear "not joined" seats**
 
-- Event: **Time interval**, 30 s (also gives people time to rejoin).
-- Conditions: **In meeting** and **Gallery has "not joined" seats**.
-- Action: **Gallery: Clear all seats of the meeting**, Meeting ID left blank.
+Easiest: in the connection settings, set **Clear "not joined" seats when someone leaves** to e.g. *After 10 seconds*. Each time the participant count goes down, the module clears all seats of the meeting once the delay has passed (another leave restarts the delay). People still in the call keep their seats. Needs `room_1_meeting_id` (read from CAVZRC 7.2.5+, otherwise from **Join meeting** or **Gallery: Set meeting ID**) and **Participant count** polling on.
 
-Needs `room_1_meeting_id` (read from CAVZRC 7.2.5+, otherwise from **Join meeting** or **Gallery: Set meeting ID**) and the **Gallery seats** and **Participant count** polling on.
+The **Gallery has "not joined" seats** feedback is an estimate (named seats minus participants minus the room). Participants excluded from the gallery, such as hosts and co-hosts, have no seat, so with hosts excluded it stays false until there are more ghosts than hosts. A trigger built on that feedback (Time interval 30 s, conditions **In meeting** and **Gallery has "not joined" seats**, action **Gallery: Clear all seats of the meeting** with the Meeting ID blank) only works when nobody is excluded.
 
 **Gallery layout by participant count**
 
@@ -265,7 +263,7 @@ Updated from CAVZRC when the **Companion listen port** is set (non-zero):
 - **added_rooms_count**, **paired_rooms_count** — Counts of added and paired rooms.
 - **added_rooms_list**, **paired_rooms_list** — Comma-separated room names.
 - **room_1** … **room_10** — Per-room: **id**, **cavzrc_index**, **name**, **meeting_status**, **participant_count**, **mute** (Muted/Unmuted), **camera** (On/Off), **ndi_count** / **hwio_count** / **dante_count**.
-- Gallery, per room: **meeting_id** (from CAVZRC 7.2.5+, Join meeting or Set meeting ID), **virtual_participant_count** (CAVZRC 7.2.5+), **gallery_mode**, **gallery_seats**, **gallery_ghosts** (estimated "not joined" seats), **gallery_names**, **grid_size** (e.g. `1x2`), **exclude_self**, **exclude_hosts**, **exclude_no_video**, **screen_map** (result of the last Map screens).
+- Gallery, per room: **meeting_id** (from CAVZRC 7.2.5+, Join meeting or Set meeting ID), **virtual_participant_count** (CAVZRC 7.2.5+), **gallery_mode**, **gallery_seats**, **gallery_ghosts** (estimated "not joined" seats; too low when hosts are excluded from the gallery), **gallery_names**, **grid_size** (e.g. `1x2`), **exclude_self**, **exclude_hosts**, **exclude_no_video**, **screen_map** (result of the last Map screens).
 - Channels, per room: `room_N_hwio_<name>_active/mode/content/selection/resolution_fps/audio_mix/channel`, `room_N_ndi_<index>_*`, `room_N_dante_<index>_*`. `_channel` is the HWIO channel number, useful when channels move after a restart.
 
 Use these in button labels, stream deck text, or conditional logic.

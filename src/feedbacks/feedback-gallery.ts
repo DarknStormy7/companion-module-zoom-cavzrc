@@ -18,7 +18,7 @@ export function GetFeedbacksGallery(instance: ZoomRoomsInstance): {
 			type: 'boolean',
 			name: 'Gallery has "not joined" seats',
 			description:
-				'True when the gallery has more named seats than participants (plus the room). Needs "Gallery seats" polling.',
+				'True when the gallery has more named seats than participants (plus the room). Needs "Gallery seats" polling. Too low when hosts are excluded from the gallery: use the connection setting "Clear not joined seats when someone leaves" instead.',
 			defaultStyle: { bgcolor: 0xff8000 },
 			options: [roomOpt],
 			callback: (feedback) => {
