@@ -122,13 +122,11 @@ No module setting is needed: build these in Companion under **Triggers**. Variab
 
 **Clear "not joined" seats**
 
-1. In the connection settings, set **Hosts excluded from the gallery** to the number of participants who have no seat (hosts and co-hosts when "exclude hosts" is on). To find it: in a call with no "not joined" seat, pick the number that makes `$(cavzrc:room_1_gallery_ghosts)` show 0.
+1. In the connection settings, set **Hosts without a gallery seat, not counting the room** to the number of participants who have no seat (hosts and co-hosts when "exclude hosts" is on). Don't count the room itself: its seat is already taken into account. To find it: in a call with no "not joined" seat, pick the number that makes `$(cavzrc:room_1_gallery_ghosts)` show 0.
 2. For calls with more or fewer hosts, give staff buttons with **Gallery: Hosts excluded** (+1, -1, set, back to default) and show `$(cavzrc:room_1_hosts_excluded)` on them. The number goes back to the default when the call ends.
 3. Trigger: event **Time interval** 30 s (also gives people time to rejoin); conditions **In meeting** and **Gallery has "not joined" seats**; action **Gallery: Clear all seats of the meeting**, Meeting ID blank. People still in the call keep their seats.
 
 This catches someone leaving, renaming or rejoining under another name. Needs `room_1_meeting_id` (read from CAVZRC 7.2.5+, otherwise from **Join meeting** or **Gallery: Set meeting ID**) and **Gallery seats** and **Participant count** polling on. "Not joined" seats are worked out from counts (CAVZRC does not mark them), so a wrong hosts number either misses a ghost or clears once for nothing.
-
-Alternative without the hosts number: the connection setting **Clear "not joined" seats when someone leaves** clears a few seconds after the participant count goes down. It misses renames.
 
 **Gallery layout by participant count**
 

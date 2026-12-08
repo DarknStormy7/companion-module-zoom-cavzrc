@@ -12,8 +12,6 @@ export interface ZoomRoomsConfig {
 	pollChannelRouting: number
 	roomListInterval: number
 	stalenessTimeoutSec: number
-	/** Seconds after the participant count drops before "not joined" seats are cleared; 0 = off. */
-	autoClearGhostsSec?: number
 	/** Participants excluded from the gallery at the start of each call (hosts/co-hosts), for the "not joined" estimate. */
 	hostsExcluded?: number
 }
@@ -107,28 +105,13 @@ export function GetConfigFields(): SomeCompanionConfigField[] {
 		{
 			type: 'number',
 			id: 'hostsExcluded',
-			label: 'Hosts excluded from the gallery (default for each call)',
+			label: 'Hosts without a gallery seat, not counting the room (default per call)',
 			tooltip:
-				'Participants who have no gallery seat, e.g. hosts and co-hosts when "exclude hosts" is on. Used to work out "not joined" seats. Change it during a call with "Gallery: Hosts excluded"; it goes back to this number when the call ends. Right value: with no "not joined" seat in the call, room_N_gallery_ghosts shows 0.',
+				'Participants who have no gallery seat, e.g. hosts and co-hosts when "exclude hosts" is on. Do not count the room itself: its seat is already taken into account. Used to work out "not joined" seats. Change it during a call with "Gallery: Hosts excluded"; it goes back to this number when the call ends. Right value: with no "not joined" seat in the call, room_N_gallery_ghosts shows 0.',
 			width: 6,
 			default: 0,
 			min: 0,
 			max: 50,
-		},
-		{
-			type: 'dropdown',
-			id: 'autoClearGhostsSec',
-			label: 'Clear "not joined" seats when someone leaves',
-			tooltip:
-				'When the participant count goes down, clears all seats of the meeting (people still in the call keep their seat) after this delay. Uses the meeting ID from CAVZRC 7.2.5+ or "Gallery: Set meeting ID". Works even when hosts are excluded from the gallery.',
-			width: 6,
-			default: 0,
-			choices: [
-				{ id: 0, label: 'Off' },
-				{ id: 5, label: 'After 5 seconds' },
-				{ id: 10, label: 'After 10 seconds' },
-				{ id: 30, label: 'After 30 seconds' },
-			],
 		},
 		{
 			type: 'dropdown',
