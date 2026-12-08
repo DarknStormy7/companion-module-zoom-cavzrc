@@ -622,3 +622,45 @@ describe('clear "not joined" seats when someone leaves', () => {
 		expect(t.sent().filter((c) => c.includes('removeGallery'))).toEqual([])
 	})
 })
+
+describe('hosts excluded from the gallery', () => {
+	beforeEach(() => {
+		jest.useFakeTimers()
+		;(UDPPort as jest.Mock).mockClear()
+	})
+	afterEach(() => jest.useRealTimers())
+
+	it('takes excluded hosts off the "not joined" estimate', () => {
+		// 7 participants, 3 of them hosts with no seat: room seat + 4 guests + 1 ghost = 6 seats.
+		const room = {
+			roomID: 'r',
+			roomName: '',
+			roomIndex: 1,
+			participantCount: 7,
+			gallerySeats: ['Room', 'A', 'B', 'C', 'D', 'Ghost'],
+		}
+		expect(ghostSeatCount(room)).toBe(0)
+		expect(ghostSeatCount(room, 3)).toBe(1)
+	})
+
+	it('+1 / -1 / set / reset per call, back to the default when the meeting ends', () => {
+		const t = setup({ hostsExcluded: 3, pollGallerySeats: 0, pollParticipantCount: 0 })
+		t.pairRoom()
+		t.roomMsg('meetingStatus', arg('s', 'In Meeting'))
+		const actions = GetActions(t.instance)
+		const run = (options: Record<string, unknown>) =>
+			invoke(actions.galleryHostsExcluded!, { targetType: 'roomIndex', roomIndex: '1', ...options })
+		run({ mode: 'add' })
+		expect(t.instance.state.rooms[ROOM].hostsExcluded).toBe(4)
+		run({ mode: 'remove' })
+		run({ mode: 'remove' })
+		expect(t.instance.state.rooms[ROOM].hostsExcluded).toBe(2)
+		run({ mode: 'set', value: '5' })
+		expect(t.instance.state.rooms[ROOM].hostsExcluded).toBe(5)
+		run({ mode: 'reset' })
+		expect(t.instance.state.rooms[ROOM].hostsExcluded).toBeUndefined()
+		run({ mode: 'add' })
+		t.roomMsg('meetingStatus', arg('s', 'Idle'))
+		expect(t.instance.state.rooms[ROOM].hostsExcluded).toBeUndefined()
+	})
+})

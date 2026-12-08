@@ -1,6 +1,6 @@
 import type { CompanionVariableValues } from '@companion-module/base'
 import type { ZoomRoomsInstance } from '../utils.js'
-import { ghostSeatCount } from '../utils.js'
+import { ghostSeatCount, effectiveHostsExcluded } from '../utils.js'
 import { channelSlug } from './variable-definitions.js'
 
 const MAX_ROOM_SLOTS = 10
@@ -26,6 +26,7 @@ const ROOM_SLOT_FIELDS = [
 	'exclude_hosts',
 	'exclude_no_video',
 	'screen_map',
+	'hosts_excluded',
 ]
 
 const yesNo = (v: boolean | undefined) => (v === true ? 'Yes' : v === false ? 'No' : '—')
@@ -88,7 +89,9 @@ export function updateVariableValues(instance: ZoomRoomsInstance): void {
 		variables[`room_${n}_meeting_id`] = room?.meetingId || '—'
 		variables[`room_${n}_gallery_mode`] = room?.galleryMode || '—'
 		variables[`room_${n}_gallery_seats`] = room?.gallerySeats?.length ?? '—'
-		variables[`room_${n}_gallery_ghosts`] = ghostSeatCount(room) ?? '—'
+		const hosts = effectiveHostsExcluded(instance.config, room)
+		variables[`room_${n}_hosts_excluded`] = hosts
+		variables[`room_${n}_gallery_ghosts`] = ghostSeatCount(room, hosts) ?? '—'
 		variables[`room_${n}_gallery_names`] = room?.gallerySeats?.join(', ') || '—'
 		variables[`room_${n}_grid_size`] =
 			room?.galleryGridRows !== undefined && room.galleryGridCols !== undefined

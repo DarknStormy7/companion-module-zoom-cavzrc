@@ -122,9 +122,13 @@ No module setting is needed: build these in Companion under **Triggers**. Variab
 
 **Clear "not joined" seats**
 
-Easiest: in the connection settings, set **Clear "not joined" seats when someone leaves** to e.g. *After 10 seconds*. Each time the participant count goes down, the module clears all seats of the meeting once the delay has passed (another leave restarts the delay). People still in the call keep their seats. Needs `room_1_meeting_id` (read from CAVZRC 7.2.5+, otherwise from **Join meeting** or **Gallery: Set meeting ID**) and **Participant count** polling on.
+1. In the connection settings, set **Hosts excluded from the gallery** to the number of participants who have no seat (hosts and co-hosts when "exclude hosts" is on). To find it: in a call with no "not joined" seat, pick the number that makes `$(cavzrc:room_1_gallery_ghosts)` show 0.
+2. For calls with more or fewer hosts, give staff buttons with **Gallery: Hosts excluded** (+1, -1, set, back to default) and show `$(cavzrc:room_1_hosts_excluded)` on them. The number goes back to the default when the call ends.
+3. Trigger: event **Time interval** 30 s (also gives people time to rejoin); conditions **In meeting** and **Gallery has "not joined" seats**; action **Gallery: Clear all seats of the meeting**, Meeting ID blank. People still in the call keep their seats.
 
-The **Gallery has "not joined" seats** feedback is an estimate (named seats minus participants minus the room). Participants excluded from the gallery, such as hosts and co-hosts, have no seat, so with hosts excluded it stays false until there are more ghosts than hosts. A trigger built on that feedback (Time interval 30 s, conditions **In meeting** and **Gallery has "not joined" seats**, action **Gallery: Clear all seats of the meeting** with the Meeting ID blank) only works when nobody is excluded.
+This catches someone leaving, renaming or rejoining under another name. Needs `room_1_meeting_id` (read from CAVZRC 7.2.5+, otherwise from **Join meeting** or **Gallery: Set meeting ID**) and **Gallery seats** and **Participant count** polling on. "Not joined" seats are worked out from counts (CAVZRC does not mark them), so a wrong hosts number either misses a ghost or clears once for nothing.
+
+Alternative without the hosts number: the connection setting **Clear "not joined" seats when someone leaves** clears a few seconds after the participant count goes down. It misses renames.
 
 **Gallery layout by participant count**
 
@@ -263,7 +267,7 @@ Updated from CAVZRC when the **Companion listen port** is set (non-zero):
 - **added_rooms_count**, **paired_rooms_count** — Counts of added and paired rooms.
 - **added_rooms_list**, **paired_rooms_list** — Comma-separated room names.
 - **room_1** … **room_10** — Per-room: **id**, **cavzrc_index**, **name**, **meeting_status**, **participant_count**, **mute** (Muted/Unmuted), **camera** (On/Off), **ndi_count** / **hwio_count** / **dante_count**.
-- Gallery, per room: **meeting_id** (from CAVZRC 7.2.5+, Join meeting or Set meeting ID), **virtual_participant_count** (CAVZRC 7.2.5+), **gallery_mode**, **gallery_seats**, **gallery_ghosts** (estimated "not joined" seats; too low when hosts are excluded from the gallery), **gallery_names**, **grid_size** (e.g. `1x2`), **exclude_self**, **exclude_hosts**, **exclude_no_video**, **screen_map** (result of the last Map screens).
+- Gallery, per room: **meeting_id** (from CAVZRC 7.2.5+, Join meeting or Set meeting ID), **virtual_participant_count** (CAVZRC 7.2.5+), **gallery_mode**, **gallery_seats**, **gallery_ghosts** (estimated "not joined" seats, after taking off **hosts_excluded**), **hosts_excluded**, **gallery_names**, **grid_size** (e.g. `1x2`), **exclude_self**, **exclude_hosts**, **exclude_no_video**, **screen_map** (result of the last Map screens).
 - Channels, per room: `room_N_hwio_<name>_active/mode/content/selection/resolution_fps/audio_mix/channel`, `room_N_ndi_<index>_*`, `room_N_dante_<index>_*`. `_channel` is the HWIO channel number, useful when channels move after a restart.
 
 Use these in button labels, stream deck text, or conditional logic.

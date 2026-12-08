@@ -14,6 +14,8 @@ export interface ZoomRoomsConfig {
 	stalenessTimeoutSec: number
 	/** Seconds after the participant count drops before "not joined" seats are cleared; 0 = off. */
 	autoClearGhostsSec?: number
+	/** Participants excluded from the gallery at the start of each call (hosts/co-hosts), for the "not joined" estimate. */
+	hostsExcluded?: number
 }
 
 export function GetConfigFields(): SomeCompanionConfigField[] {
@@ -101,6 +103,17 @@ export function GetConfigFields(): SomeCompanionConfigField[] {
 				{ id: 10000, label: 'Every 10 seconds' },
 				{ id: 30000, label: 'Every 30 seconds' },
 			],
+		},
+		{
+			type: 'number',
+			id: 'hostsExcluded',
+			label: 'Hosts excluded from the gallery (default for each call)',
+			tooltip:
+				'Participants who have no gallery seat, e.g. hosts and co-hosts when "exclude hosts" is on. Used to work out "not joined" seats. Change it during a call with "Gallery: Hosts excluded"; it goes back to this number when the call ends. Right value: with no "not joined" seat in the call, room_N_gallery_ghosts shows 0.',
+			width: 6,
+			default: 0,
+			min: 0,
+			max: 50,
 		},
 		{
 			type: 'dropdown',

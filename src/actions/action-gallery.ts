@@ -1,5 +1,7 @@
 import type { CompanionActionDefinition, SomeCompanionActionInputField } from '@companion-module/base'
 import type { ZoomRoomsInstance } from '../utils.js'
+import { effectiveHostsExcluded } from '../utils.js'
+import { FeedbackIdGallery } from '../feedbacks/feedback-gallery.js'
 import type { OscSendArg } from '../osc.js'
 import {
 	ROOM_TARGET_OPTIONS,
@@ -28,6 +30,7 @@ export enum ActionIdGallery {
 	setHWIOAspectRatio = 'setHWIOAspectRatio',
 	getHWIOLayoutSettings = 'getHWIOLayoutSettings',
 	refreshAll = 'refreshAll',
+	galleryHostsExcluded = 'galleryHostsExcluded',
 }
 
 const MEETING_ID_OPTION: SomeCompanionActionInputField = {
@@ -338,6 +341,63 @@ export function GetActionsGallery(instance: ZoomRoomsInstance): {
 					instance.updateVariableValues()
 				} catch (e) {
 					instance.log('error', `Error for setMeetingId.  ${e instanceof Error ? e.message : String(e)}`)
+				}
+			},
+		},
+
+		[ActionIdGallery.galleryHostsExcluded]: {
+			name: 'Gallery: Hosts excluded (+1 / -1 / set / reset)',
+			description:
+				'Number of participants with no gallery seat in this call, used for the "not joined" estimate. Goes back to the connection default when the call ends. Shown in room_N_hosts_excluded.',
+			options: [
+				...ROOM_TARGET_OPTIONS,
+				{
+					type: 'dropdown',
+					label: 'Change',
+					id: 'mode',
+					default: 'add',
+					choices: [
+						{ id: 'add', label: '+1' },
+						{ id: 'remove', label: '-1' },
+						{ id: 'set', label: 'Set to' },
+						{ id: 'reset', label: 'Back to the connection default' },
+					],
+				},
+				{
+					type: 'textinput',
+					label: 'Number',
+					id: 'value',
+					default: '3',
+					useVariables: true,
+					isVisible: (o) => o.mode === 'set',
+				},
+			],
+			callback: (action) => {
+				try {
+					const opt = action.options
+					const { targetType, roomArg } = getRoomTarget(opt)
+					const ids = resolveRoomIDs(instance, targetType, roomArg)
+					if (ids.length === 0) instance.log('warn', 'Hosts excluded: no matching paired room')
+					for (const roomID of ids) {
+						instance.state.rooms[roomID] ??= { roomID, roomName: '', roomIndex: 0 }
+						const room = instance.state.rooms[roomID]
+						const current = effectiveHostsExcluded(instance.config, room)
+						if (opt.mode === 'reset') room.hostsExcluded = undefined
+						else if (opt.mode === 'add') room.hostsExcluded = Math.min(50, current + 1)
+						else if (opt.mode === 'remove') room.hostsExcluded = Math.max(0, current - 1)
+						else {
+							const n = Number(typeof opt.value === 'string' ? opt.value.trim() : opt.value)
+							if (!Number.isInteger(n) || n < 0 || n > 50) {
+								instance.log('error', `Hosts excluded: "${String(opt.value)}" is not a number from 0 to 50`)
+								continue
+							}
+							room.hostsExcluded = n
+						}
+					}
+					instance.updateVariableValues()
+					instance.checkFeedbacks(FeedbackIdGallery.GhostSeats)
+				} catch (e) {
+					instance.log('error', `Error for hostsExcluded.  ${e instanceof Error ? e.message : String(e)}`)
 				}
 			},
 		},

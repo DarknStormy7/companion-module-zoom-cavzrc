@@ -66,6 +66,8 @@ export interface RoomState {
 	excludeNonVideo?: boolean
 	/** HWIO channel number each channel name was last read from (filled by the routing refresh). */
 	hwioChannelNumbers?: Record<string, number>
+	/** Hosts excluded from the gallery for this call, set by "Gallery: Hosts excluded"; undefined = connection default. Reset when the meeting ends. */
+	hostsExcluded?: number
 	/** Result of the last "Map screens" run, for the screen_map variable. */
 	screenMapStatus?: string
 	overlayConfig?: {
@@ -88,10 +90,22 @@ export function isOutOfMeetingStatus(status: string | undefined): boolean {
 	return s === 'idle' || s === 'notinmeeting'
 }
 
-/** Ghost ("not joined") seats: named seats beyond the participants plus the room's own seat. */
-export function ghostSeatCount(room: RoomState | undefined): number | undefined {
+/**
+ * Ghost ("not joined") seats: named seats beyond the participants plus the room's own seat.
+ * Participants excluded from the gallery (hosts) have no seat, so they are taken off first.
+ */
+export function ghostSeatCount(room: RoomState | undefined, hostsExcluded = 0): number | undefined {
 	if (!room?.gallerySeats || room.participantCount === undefined) return undefined
-	return Math.max(0, room.gallerySeats.length - room.participantCount - 1)
+	return Math.max(0, room.gallerySeats.length - (room.participantCount - hostsExcluded) - 1)
+}
+
+/** Hosts excluded from the gallery: the per-call number if set, else the connection default. */
+export function effectiveHostsExcluded(
+	config: { hostsExcluded?: number } | undefined,
+	room: RoomState | undefined,
+): number {
+	const n = room?.hostsExcluded ?? Number(config?.hostsExcluded ?? 0)
+	return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
 }
 
 export interface CavzrcState {

@@ -749,6 +749,7 @@ export class OSC {
 		this.ghostClearTimers.delete(room.roomID)
 		room.meetingId = undefined
 		room.meetingIdFromCavzrc = undefined
+		room.hostsExcluded = undefined
 		room.gallerySeats = undefined
 		room.participantCount = undefined
 		room.virtualParticipantCount = undefined
