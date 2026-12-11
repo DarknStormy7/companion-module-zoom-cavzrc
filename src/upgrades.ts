@@ -31,4 +31,38 @@ const channelAsText: CompanionStaticUpgradeScript<ZoomRoomsConfig> = (_context, 
 	return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
 }
 
-export const UpgradeScripts: CompanionStaticUpgradeScript<ZoomRoomsConfig>[] = [splitPollInterval, channelAsText]
+/**
+ * v0.14: each polling dropdown (ms: 0 off, -1 on connect only, N every N ms) became
+ * "Ask on connect" + "Then every (seconds)". Values carry over, so nothing changes until edited.
+ */
+const pollingAsSeconds: CompanionStaticUpgradeScript<ZoomRoomsConfig> = (_context, props) => {
+	const config = props.config as (ZoomRoomsConfig & Record<string, unknown>) | null
+	if (!config || config.meetingStatusSec !== undefined) {
+		return { updatedConfig: null, updatedActions: [], updatedFeedbacks: [] }
+	}
+	const pairs: [string, string][] = [
+		['pollMeetingStatus', 'meetingStatus'],
+		['pollParticipantCount', 'participantCount'],
+		['pollGallerySeats', 'gallerySeats'],
+		['pollGallerySettings', 'gallerySettings'],
+		['pollChannelRouting', 'channelRouting'],
+	]
+	for (const [oldKey, key] of pairs) {
+		const old = Number(config[oldKey] ?? 0)
+		config[`${key}OnConnect`] = old !== 0
+		config[`${key}Sec`] = old > 0 ? old / 1000 : 0
+		delete config[oldKey]
+	}
+	const list = Number(config.roomListInterval ?? 0)
+	config.roomListSec = list > 0 ? list / 1000 : 0
+	delete config.roomListInterval
+	// Before v0.14 gallery settings were also asked while idle.
+	config.gallerySettingsMeetingOnly = false
+	return { updatedConfig: config, updatedActions: [], updatedFeedbacks: [] }
+}
+
+export const UpgradeScripts: CompanionStaticUpgradeScript<ZoomRoomsConfig>[] = [
+	splitPollInterval,
+	channelAsText,
+	pollingAsSeconds,
+]

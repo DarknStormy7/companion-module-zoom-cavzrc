@@ -3,6 +3,7 @@ import { OSC } from '../src/osc.js'
 import { GetActions } from '../src/actions.js'
 import { GetFeedbacks } from '../src/feedback.js'
 import { UpgradeScripts } from '../src/upgrades.js'
+import { pollPlan, secondsToMs } from '../src/config.js'
 import { normalizeMeetingId, parseChannelList, tileAspectRatio } from '../src/actions/action-gallery.js'
 import { ghostSeatCount, isInMeetingStatus } from '../src/utils.js'
 import { updateVariableValues } from '../src/variables/variable-values.js'
@@ -612,5 +613,89 @@ describe('hosts excluded from the gallery', () => {
 		run({ mode: 'add' })
 		t.roomMsg('meetingStatus', arg('s', 'Idle'))
 		expect(t.instance.state.rooms[ROOM].hostsExcluded).toBeUndefined()
+	})
+})
+
+describe('polling in seconds (v0.14)', () => {
+	beforeEach(() => {
+		jest.useFakeTimers()
+		;(UDPPort as jest.Mock).mockClear()
+	})
+	afterEach(() => jest.useRealTimers())
+
+	it('reads typed seconds with a 0.5 s minimum, and old dropdown values', () => {
+		expect(secondsToMs('2.5')).toBe(2500)
+		expect(secondsToMs(0.1)).toBe(500)
+		expect(secondsToMs(0)).toBe(0)
+		expect(pollPlan({ meetingStatusOnConnect: true, meetingStatusSec: 7 } as never, 'meetingStatus')).toEqual({
+			onConnect: true,
+			ms: 7000,
+		})
+		expect(pollPlan({ pollChannelRouting: -1 } as never, 'channelRouting')).toEqual({ onConnect: true, ms: 0 })
+		expect(pollPlan({ pollGallerySeats: 0 } as never, 'gallerySeats')).toEqual({ onConnect: false, ms: 0 })
+	})
+
+	it('converts old settings without changing what is asked', () => {
+		const config: Record<string, unknown> = {
+			pollMeetingStatus: 5000,
+			pollParticipantCount: 2500,
+			pollGallerySeats: 0,
+			pollGallerySettings: -1,
+			pollChannelRouting: 60000,
+			roomListInterval: 0,
+		}
+		const result = UpgradeScripts[2]({} as never, { config, actions: [], feedbacks: [] } as never)
+		expect(result.updatedConfig).toMatchObject({
+			meetingStatusOnConnect: true,
+			meetingStatusSec: 5,
+			participantCountSec: 2.5,
+			gallerySeatsOnConnect: false,
+			gallerySeatsSec: 0,
+			gallerySettingsOnConnect: true,
+			gallerySettingsSec: 0,
+			gallerySettingsMeetingOnly: false,
+			channelRoutingSec: 60,
+			roomListSec: 0,
+		})
+		expect(config.pollMeetingStatus).toBeUndefined()
+	})
+
+	it('reads the seats about 1 s after the participant count changes', () => {
+		const t = setup({ gallerySeatsOnConnect: true, gallerySeatsSec: 30, participantCountSec: 0, meetingStatusSec: 0 })
+		t.pairRoom()
+		t.roomMsg('meetingStatus', arg('s', 'In Meeting'))
+		t.roomMsg('participantCount', arg('i', 10))
+		t.port.send.mockClear()
+		t.roomMsg('participantCount', arg('i', 9))
+		t.roomMsg('participantCount', arg('i', 8))
+		jest.advanceTimersByTime(1000)
+		expect(t.sent().filter((c) => c.includes('getMeetingGalleryOrder'))).toEqual([
+			`roomID/getMeetingGalleryOrder ${ROOM}`,
+		])
+	})
+
+	it('skips gallery settings while idle when "only during a meeting" is ticked', () => {
+		const t = setup({ gallerySettingsSec: 30, gallerySettingsMeetingOnly: true, meetingStatusSec: 0 })
+		t.pairRoom()
+		t.roomMsg('meetingStatus', arg('s', 'Idle'))
+		t.port.send.mockClear()
+		jest.advanceTimersByTime(60000)
+		expect(t.sent().filter((c) => c.includes('GridSize'))).toEqual([])
+		t.roomMsg('meetingStatus', arg('s', 'In Meeting'))
+		expect(t.sent().filter((c) => c.includes('GridSize'))).toEqual([`roomID/getHWIOGalleryGridSize ${ROOM}`])
+	})
+
+	it('asks the "on connect" queries again when CAVZRC answers after a silence', () => {
+		const t = setup({
+			stalenessTimeoutSec: 60,
+			channelRoutingOnConnect: true,
+			channelRoutingSec: 0,
+			meetingStatusSec: 0,
+		})
+		t.pairRoom()
+		jest.advanceTimersByTime(130000)
+		t.port.send.mockClear()
+		t.roomMsg('meetingStatus', arg('s', 'Idle'))
+		expect(t.sent()).toContain(`roomID/getHWIOChannelCount ${ROOM}`)
 	})
 })

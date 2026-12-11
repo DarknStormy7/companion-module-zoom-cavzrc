@@ -36,18 +36,21 @@ Existing buttons keep working: settings and channel numbers from an older versio
 
 ### Polling, one setting per query
 
-Upstream never asked CAVZRC for status, so variables stayed empty until a button asked. Each query now has its own setting in the connection (Off, on connect, or an interval):
+Upstream never asked CAVZRC for status, so variables stayed empty until a button asked. Each query now has two settings in the connection:
+
+- **Ask on connect**: asks once when the connection starts, and again when CAVZRC answers after a silence (for example after Zoom Rooms or CAVZRC restarted).
+- **Then every (seconds)**: type any number, e.g. `2.5` or `45`. `0` = never repeat. Minimum 0.5 s.
 
 | Query | Default | Note |
 | ----- | ------- | ---- |
-| Meeting status | every 5 s | |
-| Participant count | every 2.5 s | only while the room is in a meeting; CAVZRC 7.2.5+ also gives `room_N_virtual_participant_count` |
-| Gallery seats and "not joined" count | every 10 s | only while the room is in a meeting; also asks for the meeting ID until it is known (CAVZRC 7.2.5+) |
-| Gallery mode, grid size, exclude options | every 30 s | read-only; set Off if you don't use them |
-| HWIO channel routing | on connect | Off / On connect / Every 60 s; fills the channel number of each screen name |
-| Room lists | on connect | refreshed again when a reply comes from an unknown room |
+| Meeting status | on connect, every 5 s | keeps running while idle, to notice the next call |
+| Participant count | on connect, every 2.5 s | only during a meeting, and asked when a call starts; CAVZRC 7.2.5+ also gives `room_N_virtual_participant_count` |
+| Gallery seats and "not joined" count | on connect, every 30 s | only during a meeting; also read 1 s after the participant count changes, so a leave or rename is seen at once; asks for the meeting ID until it is known (CAVZRC 7.2.5+) |
+| Gallery mode, grid size, exclude options | on connect, every 30 s | **Repeat only during a meeting** (on by default) stops it while idle and reads it when a call starts |
+| HWIO channel routing | on connect | fills the channel number of each screen name; **Map screens** reads it when needed |
+| Room lists | always on connect | then every N seconds, 0 by default; also asked again when a reply comes from an unknown room |
 
-Mute and camera status need no polling: CAVZRC sends them when they change. The **Refresh all now** action asks for everything once.
+Settings from an older version are converted automatically, so nothing changes until you edit them. Mute and camera status need no polling: CAVZRC sends them when they change. The **Refresh all now** action asks for everything once.
 
 ### Channels by name
 

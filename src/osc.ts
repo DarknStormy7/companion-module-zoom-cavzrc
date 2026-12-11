@@ -14,12 +14,15 @@ import { FeedbackIdRoomStatus } from './feedbacks/feedback-room-status.js'
 import { FeedbackIdChannelStatus } from './feedbacks/feedback-channels.js'
 import { FeedbackIdGallery } from './feedbacks/feedback-gallery.js'
 import { channelSlug } from './variables/variable-definitions.js'
+import { pollPlan, pollEnabled, roomListMs, gallerySettingsMeetingOnly } from './config.js'
 
 const JOIN_COOLDOWN_MS = 10_000
 const STALENESS_CHECK_MS = 10_000
 const ROOM_LIST_RECOVERY_MS = 10_000
 /** Gap between getHWIOChannelConfig requests, so each reply can be matched to its channel number. */
 const ROUTING_REQUEST_GAP_MS = 150
+/** Wait after a participant count change before reading the seats, so several changes give one read. */
+const SEATS_AFTER_COUNT_MS = 1000
 /** How long "Map screens" waits for CAVZRC to answer one question before moving on. */
 const SCAN_REPLY_TIMEOUT_MS = 400
 /** Gap between "Content gallery" and "Gallery selection" on one screen. */
@@ -72,6 +75,8 @@ export class OSC {
 	private scanChannelWaiter: Map<string, { channel: number; done: (name: string, active: boolean) => void }> = new Map()
 	private scanCountWaiter: Map<string, (count: number) => void> = new Map()
 	private sleepTimers: Set<ReturnType<typeof setTimeout>> = new Set()
+	/** Seat read pending after a participant count change, per room. */
+	private seatReadTimers: Map<string, ReturnType<typeof setTimeout>> = new Map()
 
 	constructor(instance: ZoomRoomsInstance) {
 		this.instance = instance
@@ -134,8 +139,9 @@ export class OSC {
 		}
 	}
 
-	public refreshGallerySettings(roomID?: string): void {
+	public refreshGallerySettings(roomID?: string, meetingOnly = false): void {
 		for (const id of roomID ? [roomID] : this.pairedRoomIDs()) {
+			if (meetingOnly && !this.mayBeInMeeting(id)) continue
 			this.roomGet(id, 'getGalleryDistributionMode')
 			this.roomGet(id, 'getHWIOGalleryGridSize')
 			this.roomGet(id, 'getGalleryExcludeOptions')
@@ -347,10 +353,22 @@ export class OSC {
 
 	/** First data for a newly paired room: run the "on connect" queries for it. */
 	private onRoomDiscovered(roomID: string): void {
+		this.runConnectQueries(roomID)
+	}
+
+	/** The queries ticked "Ask on connect", for one room. In-meeting queries only when it may be in a meeting. */
+	private runConnectQueries(roomID: string): void {
 		const c = this.instance.config
-		if ((c.pollMeetingStatus ?? 0) !== 0) this.roomGet(roomID, 'getMeetingStatus')
-		if ((c.pollGallerySettings ?? 0) !== 0) this.refreshGallerySettings(roomID)
-		if ((c.pollChannelRouting ?? 0) !== 0) this.refreshChannelRouting(roomID)
+		if (pollPlan(c, 'meetingStatus').onConnect) this.roomGet(roomID, 'getMeetingStatus')
+		if (this.mayBeInMeeting(roomID)) {
+			if (pollPlan(c, 'participantCount').onConnect) this.roomGet(roomID, 'getParticipantCount')
+			if (pollPlan(c, 'gallerySeats').onConnect) {
+				this.roomGet(roomID, 'getMeetingGalleryOrder')
+				if (!this.instance.state.rooms[roomID]?.meetingIdFromCavzrc) this.roomGet(roomID, 'getMeetingId')
+			}
+		}
+		if (pollPlan(c, 'gallerySettings').onConnect) this.refreshGallerySettings(roomID)
+		if (pollPlan(c, 'channelRouting').onConnect) this.refreshChannelRouting(roomID)
 	}
 
 	private startPolling(): void {
@@ -358,11 +376,12 @@ export class OSC {
 		const every = (ms: number | undefined, fn: () => void) => {
 			if (ms && ms > 0) this.pollTimers.push(setInterval(fn, ms))
 		}
-		every(c.pollMeetingStatus, () => this.pollMeetingStatus())
-		every(c.pollParticipantCount, () => this.pollParticipantCount())
-		every(c.pollGallerySeats, () => this.pollGallerySeats())
-		every(c.pollGallerySettings, () => this.refreshGallerySettings())
-		every(c.pollChannelRouting, () => this.refreshChannelRouting())
+		every(pollPlan(c, 'meetingStatus').ms, () => this.pollMeetingStatus())
+		every(pollPlan(c, 'participantCount').ms, () => this.pollParticipantCount())
+		every(pollPlan(c, 'gallerySeats').ms, () => this.pollGallerySeats())
+		const meetingOnly = gallerySettingsMeetingOnly(c)
+		every(pollPlan(c, 'gallerySettings').ms, () => this.refreshGallerySettings(undefined, meetingOnly))
+		every(pollPlan(c, 'channelRouting').ms, () => this.refreshChannelRouting())
 	}
 
 	/** Request both room lists. Called on connect and on the optional slow timer. */
@@ -438,8 +457,8 @@ export class OSC {
 				this.requestRoomLists()
 				this.startPolling()
 
-				const listInterval = this.instance.config.roomListInterval
-				if (listInterval && listInterval > 0) {
+				const listInterval = roomListMs(this.instance.config)
+				if (listInterval > 0) {
 					this.roomListInterval = setInterval(() => {
 						this.requestRoomLists()
 					}, listInterval)
@@ -570,7 +589,9 @@ export class OSC {
 				this.instance.updateVariableValues()
 				this.instance.checkFeedbacks(FeedbackIdRoomStatus.InMeeting, FeedbackIdGallery.GhostSeats)
 			} else if (path === 'participantCount') {
+				const before = room.participantCount
 				room.participantCount = this.argInt(args, 3)
+				if (before !== undefined && room.participantCount !== before) this.readSeatsSoon(room.roomID)
 				// CAVZRC 7.2.5+ adds the virtual participant count.
 				room.virtualParticipantCount = this.argInt(args, 4)
 				this.instance.updateVariableValues()
@@ -701,9 +722,24 @@ export class OSC {
 	}
 
 	private onMeetingStarted(roomID: string): void {
-		if ((this.instance.config.pollParticipantCount ?? 0) !== 0) this.roomGet(roomID, 'getParticipantCount')
-		if ((this.instance.config.pollGallerySeats ?? 0) !== 0) this.roomGet(roomID, 'getMeetingGalleryOrder')
+		const c = this.instance.config
+		if (pollEnabled(c, 'participantCount')) this.roomGet(roomID, 'getParticipantCount')
+		if (pollEnabled(c, 'gallerySeats')) this.roomGet(roomID, 'getMeetingGalleryOrder')
 		this.roomGet(roomID, 'getMeetingId')
+		if (pollEnabled(c, 'gallerySettings') && gallerySettingsMeetingOnly(c)) this.refreshGallerySettings(roomID)
+	}
+
+	/** Someone joined, left or rejoined: read the seats now instead of waiting for the next seat poll. */
+	private readSeatsSoon(roomID: string): void {
+		if (!pollEnabled(this.instance.config, 'gallerySeats')) return
+		if (this.seatReadTimers.has(roomID)) return
+		this.seatReadTimers.set(
+			roomID,
+			setTimeout(() => {
+				this.seatReadTimers.delete(roomID)
+				if (this.mayBeInMeeting(roomID)) this.roomGet(roomID, 'getMeetingGalleryOrder')
+			}, SEATS_AFTER_COUNT_MS),
+		)
 	}
 
 	/** The meeting ID and seat list belong to the meeting that just ended. */
@@ -790,7 +826,10 @@ export class OSC {
 			this.staleWarned = false
 			const rxPort = this.rxPort
 			this.instance.updateStatus(InstanceStatus.Ok, `Listening for CAVZRC OSC on port ${rxPort}`)
-			this.instance.log('info', 'CAVZRC data resumed')
+			this.instance.log('info', 'CAVZRC data resumed: asking the "on connect" queries again')
+			// CAVZRC (or Zoom Rooms) may have restarted: channel numbers, grid and seats can have changed.
+			this.requestRoomLists()
+			for (const id of this.pairedRoomIDs()) this.runConnectQueries(id)
 		}
 	}
 
@@ -821,6 +860,8 @@ export class OSC {
 		this.routingTimers = []
 		for (const t of this.sleepTimers) clearTimeout(t)
 		this.sleepTimers.clear()
+		for (const t of this.seatReadTimers.values()) clearTimeout(t)
+		this.seatReadTimers.clear()
 		if (this.roomListInterval !== null) {
 			clearInterval(this.roomListInterval)
 			this.roomListInterval = null
