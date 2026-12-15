@@ -45,7 +45,7 @@
     "*.{css,json,md,scss}": [
       "prettier --write"
     ],
-    "*.{ts,tsx,js,jsx},!.squad/**": [
+    "*.{ts,tsx,js,jsx}": [
       "yarn lint:raw --fix"
     ]
   },
