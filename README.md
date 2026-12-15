@@ -32,12 +32,12 @@ Room actions target a room by **ID**, **name**, **index** (1-based, as in CAVZRC
 | [Polling](#polling) | Variables fill themselves; each query: ask on connect, then every N seconds | ✅ |
 | [Screens by name](#screens-by-name) | Address a screen by its channel name; one button re-maps every screen | ✅ |
 | [Several channels](#several-channels) | Any HWIO, NDI or Dante channel action can go to a list of channels | ✅ |
-| [Gallery seats](#gallery-seats-and-not-joined-ghosts) | Clear `<name> not joined` seats, exclude options; meeting ID read from CAVZRC | ✅ / ⚠️ |
+| [Gallery seats](#gallery-seats-and-not-joined-ghosts) | Clear `<name> not joined` seats, exclude options; meeting ID read from CAVZRC | ✅ |
 | [HWIO layout](#hwio-layout) | Gallery grid size and tile aspect ratio per output | ✅ |
 | [Automation](#automation-with-companion-triggers) | Clear ghosts and change the layout by participant count, with no operator | ✅ |
 | [Fixes](#fixes-compared-with-upstream) | Room index, room lists, "In meeting", variables in fields, connection health | ✅ |
 
-✅ tested on a live room · ⚠️ not tested live yet
+✅ tested on a live room
 
 ### Polling
 
@@ -79,8 +79,7 @@ Every HWIO, NDI and Dante channel action has a **Several channels** box (off by 
 In **Assigned** distribution mode a seat keeps a person's name after they leave or rename, shown as `<name> not joined`.
 
 - ✅ **Gallery: Clear all seats of the meeting**: ghosts disappear, people in the call keep their screens.
-- ✅ **Gallery: Delete seat** (the X in CAVZRC's Gallery Assignments window), **Set distribution mode**, **Exclude self / hosts / no-video**.
-- ⚠️ **Exclude participant by name**.
+- ✅ **Gallery: Delete seat** (the X in CAVZRC's Gallery Assignments window), **Set distribution mode**, **Exclude self / hosts / no-video**, **Exclude participant by name**.
 - Feedbacks: **Gallery has "not joined" seats**, **Gallery distribution mode is**.
 
 **Meeting ID.** Seat actions need it; leave their field blank to use `room_N_meeting_id`. CAVZRC 7.2.5+ reports it (asked when a call starts, until answered), also for calls started from the tablet. Older CAVZRC: it comes from **Join meeting** or **Gallery: Set meeting ID**. It is cleared when the call ends.
