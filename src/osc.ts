@@ -158,7 +158,7 @@ export class OSC {
 
 	/**
 	 * "HWIO: Map screens": asks CAVZRC, one channel at a time, which channel name sits on
-	 * which channel number (they move after a Zoom Rooms restart). Each question waits for
+	 * which channel number (they can move when the computer with the SDI interfaces restarts). Each question waits for
 	 * its answer, so a channel that does not answer can never shift the others.
 	 * A second press while a scan runs joins that scan.
 	 */

@@ -14,11 +14,11 @@ Bitfocus Companion module for **Custom AV for Zoom Rooms Controller (CAVZRC)**. 
 
 | Feature | In short | Status |
 | ------- | -------- | ------ |
-| [Polling](#polling-one-setting-per-query) | Variables fill themselves; each query has its own interval or can be turned off | ✅ |
+| [Polling](#polling-one-setting-per-query) | Variables fill themselves; per query: ask on connect, then every N seconds (typed, recommended value by default) | ✅ |
 | [Channels by name](#channels-by-name) | Put `$(cavzrc:room_1_hwio_<name>_channel)` in a Channel field, so a button follows a screen even if its number changes | ✅ |
 | [Map screens with one button](#map-screens-with-one-button) | One button finds every screen's channel number by name and puts the right content on it | ✅ |
 | [Several channels](#several-channels-in-one-action) | Every HWIO, NDI and Dante channel action can target a list of channels, one after the other | ✅ |
-| [Gallery seats](#gallery-not-joined-seats-cavzrc-71) | Clear `<name> not joined` seats, assign and swap seats (CAVZRC 7.1) | ✅ / ⚠️ |
+| [Gallery seats](#gallery-not-joined-seats-cavzrc-71) | Clear `<name> not joined` seats (set how many hosts have no seat), exclude options, assign and swap seats (CAVZRC 7.1) | ✅ / ⚠️ |
 | [Meeting ID](#the-meeting-id) | Read from CAVZRC 7.2.5+ automatically, so ghost clearing works for tablet joins | ✅ |
 | [HWIO layout](#hwio-layout) | Gallery grid size and tile aspect ratio per output, applied one channel at a time | ✅ |
 | [Automation with triggers](#automation-with-companion-triggers) | Clear "not joined" seats and change the layout by participant count, with no operator | ✅ |
@@ -36,7 +36,7 @@ Existing buttons keep working: settings and channel numbers from an older versio
 
 ### Polling, one setting per query
 
-Upstream never asked CAVZRC for status, so variables stayed empty until a button asked. Each query now has two settings in the connection:
+Upstream never asked CAVZRC for status, so variables stayed empty until a button asked. Each query now has two settings in the connection. A new connection starts with the recommended values, shown in each label; type your own to change them:
 
 - **Ask on connect**: asks once when the connection starts, and again when CAVZRC answers after a silence (for example after Zoom Rooms or CAVZRC restarted).
 - **Then every (seconds)**: type any number, e.g. `2.5` or `45`. `0` = never repeat. Minimum 0.5 s.
@@ -62,7 +62,7 @@ The **Channel** field of every HWIO, NDI and Dante action accepts a number or a 
 
 ### Map screens with one button
 
-After a Zoom Rooms restart the DeckLink channel numbers shuffle. Two actions find each screen again by its Desktop Video Setup channel name and re-apply its content, from one Companion button:
+The DeckLink channel numbers can change when the computer the SDI interfaces are connected to (e.g. over Thunderbolt) restarts. It does not happen every time, but when it does, buttons that use a channel number send content to the wrong screen. Two actions find each screen again by its Desktop Video Setup channel name and re-apply its content, from one Companion button:
 
 1. **HWIO: Map screens (find channel numbers by name)**: asks CAVZRC for the HWIO channel count, then the name of each channel, one at a time (each question waits up to 400 ms for its answer, so a channel that stays silent never shifts the others). Only enabled channels with a name count. The `room_N_hwio_<name>_channel` variables are updated with the new numbers.
 2. **HWIO: Show on screen (by channel name)**, one per screen: the **Screen** name as typed in Desktop Video Setup (case, spaces and punctuation are ignored), and what to **Show**: Gallery page (1 = first page), Active speaker, Screen share or Off. A gallery screen gets "Content gallery", then 200 ms later "Gallery selection". **Wait before the next screen** defaults to 150 ms.
@@ -94,9 +94,12 @@ In **Assigned** distribution mode a seat keeps a person's name after they leave 
 - ✅ **Gallery: Delete seat**: removes one seat, like the X in the CAVZRC Gallery Assignments window.
 - ✅ **Gallery: Set distribution mode**.
 - ⚠️ **Gallery: Assign participant to seat**, **Swap two seats**, **Reload assignments from CSV**.
-- ⚠️ **Gallery: Exclude self / hosts / no-video** and **Exclude participant by name**. These are the CAVZRC 7.1 API options; they may not be the same setting as the host exclusion in the CAVZRC window.
+- ✅ **Gallery: Exclude self / hosts / no-video**.
+- ⚠️ **Gallery: Exclude participant by name**.
 
 New feedbacks: **Gallery has "not joined" seats** and **Gallery distribution mode is**.
+
+✅ Clearing "not joined" seats automatically works in real calls, including someone leaving or renaming, once the module knows how many participants have no seat (hosts excluded from the gallery): see [Automation with Companion triggers](#automation-with-companion-triggers).
 
 ### The meeting ID
 

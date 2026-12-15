@@ -73,7 +73,7 @@ export function GetConfigFields(): SomeCompanionConfigField[] {
 			label: 'Polling',
 			width: 12,
 			value:
-				'Each query: "Ask on connect" asks once when the connection starts, and again when CAVZRC answers after a silence (e.g. after a Zoom Rooms restart). "Then every (seconds)" repeats it; 0 = never, minimum 0.5. Mute and camera status need no polling: CAVZRC sends them when they change.',
+				'Each query: "Ask on connect" asks once when the connection starts, and again when CAVZRC answers after a silence (e.g. after CAVZRC or the computer restarted). "Then every (seconds)" repeats it; 0 = never, minimum 0.5. Mute and camera status need no polling: CAVZRC sends them when they change.',
 		},
 		...pollFields('meetingStatus', 'Meeting status', 'recommended 5', true, 5),
 		...pollFields(

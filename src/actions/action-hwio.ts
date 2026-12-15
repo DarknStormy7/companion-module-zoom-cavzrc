@@ -215,7 +215,7 @@ export function GetActionsHWIO(instance: ZoomRoomsInstance): {
 		[ActionIdHWIO.hwioMapScreens]: {
 			name: 'HWIO: Map screens (find channel numbers by name)',
 			description:
-				'Put this first on the button, then one "HWIO: Show on screen" per screen. Asks CAVZRC which channel number each Desktop Video Setup name is on now (they move after a Zoom Rooms restart).',
+				'Put this first on the button, then one "HWIO: Show on screen" per screen. Asks CAVZRC which channel number each Desktop Video Setup name is on now (they can move when the computer with the SDI interfaces restarts).',
 			options: [...ROOM_TARGET_OPTIONS],
 			callback: async (action) => {
 				const ids = targetRoomIDs(instance, action.options, 'Map screens')
