@@ -53,7 +53,7 @@ export function GetConfigFields(): SomeCompanionConfigField[] {
 		{
 			type: 'number',
 			id: 'rx_port',
-			label: 'Transmission Port.  Set to 0 = off)',
+			label: 'Transmission Port (0 = off)',
 			width: 6,
 			default: 1234,
 			min: 0,
